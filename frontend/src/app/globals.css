@@ -9,3 +9,4 @@
 .reportRow{margin:10px 0;gap:16px}@media(max-width:640px){.reportRow{align-items:flex-start;flex-direction:column}}
 .productThumb{width:100%;height:100%;object-fit:cover}.productHero{width:100%;height:100%;object-fit:contain;border-radius:inherit}.upload input[type=file]{max-width:100%}
 .deliveryFilter{display:flex;align-items:center;gap:6px}.deliveryFilter input{accent-color:#135238}
+.logoImg{width:112px;height:34px;display:block}.emptyMascot{width:100px;height:84px;object-fit:contain}
