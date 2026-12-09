@@ -1,0 +1,1 @@
+# Chopi\n\nMarketplace social mobile-first para Cuba.\n\n## Desarrollo\n\n`cd frontend; npm install; npm run dev`\n\nVariables Supabase: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`. Ejecuta migraciones SQL de `supabase/migrations` y `supabase/seed.sql`. La UI inicial usa datos demostrativos.

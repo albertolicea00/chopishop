@@ -1,0 +1,1 @@
+# Arquitectura Chopi`n`nFrontend Next.js App Router en `frontend/`; contratos compartidos en `shared/`; Postgres/Auth/Storage y RLS en Supabase. Feed preparado para filtros y modo ahorro; las tarjetas actuales usan datos de demostración hasta configurar credenciales y consultas.
