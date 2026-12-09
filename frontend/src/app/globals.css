@@ -12,3 +12,4 @@
 .deliveryFilter{display:flex;align-items:center;gap:6px}.deliveryFilter input{accent-color:#135238}
 .logoImg{width:112px;height:34px;display:block}.emptyMascot{width:100px;height:84px;object-fit:contain}
 
+.authLink{white-space:nowrap;color:#135238;text-decoration:none;font-weight:700;border:1px solid #dce5df;border-radius:999px;padding:8px 12px;background:white}
