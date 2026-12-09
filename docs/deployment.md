@@ -10,6 +10,8 @@ Deploy from the project root after connecting the repository, or use the Vercel 
 
 The hosted project is `chopishop` (`kdgwdqkkssltekrrtwhp`). Apply versioned migrations with `supabase db push --remote --yes` after reviewing the dry run. The production database is at migration `202612090008`; use the Supabase Management API query endpoint only when the database pooler is unavailable, then record and verify the matching migration version. Never target `Link X Link`.
 
+For email confirmation, set Supabase Auth **Site URL** to `https://chopishop.vercel.app` and add `https://chopishop.vercel.app/auth/callback` to the allowed redirect URLs. Registration sends users to this PKCE callback, which exchanges the one-time code for a session and validates the local destination before redirecting.
+
 ## Local preview
 
 Run `npm install` and `npm run dev` from `frontend/`. For the release gate, run `npm run typecheck` and `npm run build` from the same directory, then inspect the deployment logs and live site.
