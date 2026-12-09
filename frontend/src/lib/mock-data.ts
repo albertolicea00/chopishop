@@ -8,3 +8,5 @@ const FAVORITES_KEY="chopi_mock_favorites_v1";
 export function getFavorites():string[]{if(typeof window==="undefined")return [];try{return JSON.parse(localStorage.getItem(FAVORITES_KEY)||"[]") as string[]}catch{return []}}
 export function toggleFavorite(id:string):string[]{const next=getFavorites().includes(id)?getFavorites().filter(x=>x!==id):[...getFavorites(),id];localStorage.setItem(FAVORITES_KEY,JSON.stringify(next));return next}
 export function money(price:number,currency:string){return `${new Intl.NumberFormat("es-CU").format(price)} ${currency}`}
+export type MockStore={displayName:string;username:string;bio:string;province:string;whatsapp:string;telegram:string};
+export function getMockStore():MockStore{const fallback:MockStore={displayName:"Tienda local",username:"tech_habana",bio:"Productos de calidad, atención directa y entrega coordinada.",province:"La Habana",whatsapp:"+53 5555 0101",telegram:""};if(typeof window==="undefined")return fallback;try{return{...fallback,...JSON.parse(localStorage.getItem("chopi_mock_store")||"{}") as Partial<MockStore>}}catch{return fallback}}
