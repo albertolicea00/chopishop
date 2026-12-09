@@ -4,3 +4,4 @@
 .previewRow{display:flex;gap:8px;flex-wrap:wrap}.previewItem{position:relative}.previewItem img{width:86px;height:86px;object-fit:cover;border-radius:12px}.previewItem button{position:absolute;right:3px;top:3px;border:0;border-radius:50%;background:white}.upload input{font-weight:400}.success{color:#135238;font-weight:bold}
 .innerForm{padding:0;border:0;box-shadow:none;margin:0}.formCard h1{margin:0}.formCard a{color:#135238;font-weight:bold}.formCard small{color:#708078}
 .review{margin:10px 0}.review p{margin:8px 0}
+.metricRow{display:grid;grid-template-columns:minmax(100px,1fr) 2fr 50px;align-items:center;gap:12px;padding:10px 0;border-top:1px solid #edf0ed;font-size:13px}.metricTrack{height:9px;border-radius:9px;background:#edf2ee;overflow:hidden}.metricTrack i{display:block;height:100%;border-radius:inherit;background:var(--green)}
