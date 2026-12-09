@@ -6,3 +6,4 @@
 .review{margin:10px 0}.review p{margin:8px 0}
 .metricRow{display:grid;grid-template-columns:minmax(100px,1fr) 2fr 50px;align-items:center;gap:12px;padding:10px 0;border-top:1px solid #edf0ed;font-size:13px}.metricTrack{height:9px;border-radius:9px;background:#edf2ee;overflow:hidden}.metricTrack i{display:block;height:100%;border-radius:inherit;background:var(--green)}
 .storeList{display:flex;flex-direction:column;gap:10px}.storeList .storeProduct{display:flex;align-items:center}.storeList .photo{width:100px;aspect-ratio:1;margin:8px}.storeControls{margin:20px 0;flex-wrap:wrap}.storeControls .search{max-width:180px}@media(max-width:650px){.storeControls{align-items:flex-start;flex-direction:column}.storeControls>div{width:100%;overflow:auto}.storeControls .search{min-width:130px}}
+.reportRow{margin:10px 0;gap:16px}@media(max-width:640px){.reportRow{align-items:flex-start;flex-direction:column}}
