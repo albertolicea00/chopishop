@@ -5,7 +5,8 @@
 - `/`: Supabase-backed discovery feed with search, category, province, currency, condition, followed-seller, and delivery filters.
 - `/p/[id]`: listing detail, image gallery, seller storefront link, favorites, follow action, and WhatsApp/phone/Telegram contact.
 - `/@[username]`: public seller storefront with active and sold listings, catalog search, grid/list choice, follow action, and reviews.
-- `/login` and `/registro`: Supabase Auth email/password flows.
+- `/login` and `/registro`: Supabase Auth email/password flows with confirmation-email resend.
+- `/recuperar-contrasena` and `/restablecer-contrasena`: email recovery and authenticated password update through the PKCE callback.
 - `/favoritos`: authenticated user's saved listings.
 - `/dashboard`: seller metrics and inventory.
 - `/dashboard/listings`: listing status, price, stock, bump, full editing, and removal actions.
