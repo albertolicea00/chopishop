@@ -1,4 +1,4 @@
-export type Currency = "CUP" | "USD" | "MLC";
+export type Currency = "CUP" | "USD";
 export type ListingCondition = "new" | "like_new" | "used";
 export type ListingStatus = "active" | "paused" | "sold" | "archived";
 export interface ListingInput { title: string; description?: string; price: number; currency: Currency; province: string; municipality: string; categoryId?: number; condition: ListingCondition; deliveryAvailable: boolean; }
@@ -9,3 +9,4 @@ export function validateListing(value: ListingInput): string[] {
   if (!value.province || !value.municipality) errors.push("Indica provincia y municipio.");
   return errors;
 }
+
