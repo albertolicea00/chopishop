@@ -1,23 +1,28 @@
 # Frontend
 
-## Routes
+## Production routes
 
-- `/`: discovery feed with text search, category, province, currency, condition, followed-seller, and delivery filters.
-- `/p/[id]`: listing detail, gallery, seller profile links, and contact actions.
-- `/@[username]`: seller storefront with active/sold listings, catalog search, list/grid choice, follow, and reviews.
-- `/login` and `/registro`: local demo session flows pending Supabase Auth integration.
-- `/favoritos`: saved demo listings.
-- `/dashboard`, `/dashboard/listings`, `/dashboard/listings/new`, `/dashboard/settings`: seller demo management.
-- `/admin`: local moderation demo; production access must be enforced server-side.
+- `/`: Supabase-backed discovery feed with search, category, province, currency, condition, followed-seller, and delivery filters.
+- `/p/[id]`: listing detail, image gallery, seller storefront link, favorites, follow action, and WhatsApp/phone/Telegram contact.
+- `/@[username]`: public seller storefront with active and sold listings, catalog search, grid/list choice, follow action, and reviews.
+- `/login` and `/registro`: Supabase Auth email/password flows.
+- `/favoritos`: authenticated user's saved listings.
+- `/dashboard`: seller metrics and inventory.
+- `/dashboard/listings`: listing status, price, stock, bump, full editing, and removal actions.
+- `/dashboard/listings/new`: WebP image compression, Storage upload, and listing creation.
+- `/dashboard/settings`: public store profile, avatar/cover uploads, and contact settings.
+- `/admin`: report moderation, seller verification, and category management. Report actions are available on listings and profiles. Middleware is a convenience gate; RLS remains authoritative.
 
-## UI conventions
+## UI and accessibility
 
-Use Spanish for visible copy. Keep all source identifiers and technical comments in English. Brand colors are `#135238`, `#00E676`, `#B8F032`, `#1B1F1E`, and `#F6F8F7`. Respect mobile safe-area insets and use compact media in data-saver mode.
+Keep Spanish for visible copy and English for source identifiers and comments. The application is light-mode only. Brand colors are `#135238`, `#00E676`, `#B8F032`, `#1B1F1E`, and `#F6F8F7`. Respect mobile safe areas, use at least 44px touch targets, and honor reduced-motion preferences.
 
-## PWA and images
+## Low-data and offline behavior
 
-The manifest and service worker live in `frontend/public/`. The browser compressor creates WebP thumbnails and full variants. Demo images are stored locally; production media must upload to Supabase Storage and store URLs rather than data URLs.
+The feed reads category and province choices independently from inventory and paginates listings in batches of 24. Feed cards use thumbnail URLs and lazy-loaded images. The data-saver preference can hide marketplace images. Browser compression creates 400px WebP thumbnails and 1080px WebP detail images before upload.
+
+The service worker caches the static application shell and versioned Next.js scripts/styles/fonts only. It must never cache authenticated pages, RSC payloads, API responses, or user-specific media. Navigation is network-first and falls back to the static offline page; only the public home shell is available offline.
 
 ## Local development
 
-From `frontend/`, run `npm install`, `npm run dev`, and `npm run typecheck`. Set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` for future client integration. No server secret belongs in the browser environment.
+From `frontend/`, run `npm install`, `npm run dev`, and `npm run typecheck`. Configure `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` for local use. Never expose a service-role key to browser code.

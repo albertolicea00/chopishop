@@ -8,7 +8,7 @@ Deploy from the project root after connecting the repository, or use the Vercel 
 
 ## Supabase
 
-The hosted project is `chopishop` (`kdgwdqkkssltekrrtwhp`). Apply versioned migrations with `supabase db push --remote --yes` after reviewing the dry run. The initial schema has been pushed to this project. Never target `Link X Link`.
+The hosted project is `chopishop` (`kdgwdqkkssltekrrtwhp`). Apply versioned migrations with `supabase db push --remote --yes` after reviewing the dry run. The production database is at migration `202612090008`; use the Supabase Management API query endpoint only when the database pooler is unavailable, then record and verify the matching migration version. Never target `Link X Link`.
 
 ## Local preview
 
