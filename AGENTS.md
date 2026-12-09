@@ -32,3 +32,5 @@ These instructions apply to the entire monorepo.
 - Vercel project: `chopishop`, root directory `frontend`, production domain `chopishop.vercel.app`.
 - Supabase project: `chopishop`, ref `kdgwdqkkssltekrrtwhp`, region `us-east-1`.
 - Never link this repository to the unrelated Supabase project `Link X Link`.
+
+- Deployment note: the frontend root is uploaded independently to Vercel, so domain constants required at runtime must be imported from rontend/src/lib; keep shared/ as the canonical cross-package copy and update both copies together until the build is moved to a workspace root.
