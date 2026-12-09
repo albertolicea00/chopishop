@@ -2,7 +2,7 @@
 
 ## Vercel
 
-The intended Vercel project is `chopishop`, with `frontend/` as its root directory and `chopishop.vercel.app` as the production domain. Required browser-safe variables are `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`. Do not add a service-role key to browser variables.
+The Vercel project `chopishop` uses `frontend/` as its root directory. Production is live at `https://chopishop.vercel.app`. Required browser-safe variables are `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`. Do not add a service-role key to browser variables.
 
 Deploy from the project root after connecting the repository, or use the Vercel project deployment workflow. Verify the production deployment is ready and open the exact production URL before announcing success.
 
@@ -13,3 +13,4 @@ The hosted project is `chopishop` (`kdgwdqkkssltekrrtwhp`). Apply versioned migr
 ## Local preview
 
 Run `npm install` and `npm run dev` from `frontend/`. For the release gate, run `npm run typecheck` and `npm run build` from the same directory, then inspect the deployment logs and live site.
+

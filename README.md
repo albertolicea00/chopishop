@@ -90,7 +90,7 @@ npm run build
 
 ## 🔐 Supabase setup
 
-The hosted project is `chopishop`, project ref `kdgwdqkkssltekrrtwhp`, region `us-east-1`. The repository is linked to this project. Do not link this workspace to the unrelated `Link X Link` Supabase project.
+The hosted project is **Chopi Shop**, project ref `kdgwdqkkssltekrrtwhp`, region `us-east-1`. The repository is linked to this project. Do not link this workspace to the unrelated `Link X Link` Supabase project.
 
 Configure browser-safe environment variables in `frontend/.env.local` for local work:
 
@@ -110,7 +110,7 @@ Never expose a Supabase service-role or secret key through a `NEXT_PUBLIC_` vari
 
 ## ☁️ Deployment
 
-The Vercel project is `chopishop`, rooted at `frontend/`, with the requested production domain `chopishop.vercel.app`. Public Supabase URL and key variables are configured on the Vercel project. Deployment and domain readiness are tracked in the project dashboard.
+The Vercel project `chopishop` is rooted at `frontend/` and is live at [chopishop.vercel.app](https://chopishop.vercel.app). Its public Supabase URL and publishable key variables are configured in Vercel. The public source repository is [albertolicea00/chopishop](https://github.com/albertolicea00/chopishop).
 
 See [Deployment guide](./docs/deployment.md) for the release process and environment setup.
 
@@ -139,3 +139,4 @@ Contributions are welcome. Keep code identifiers and technical comments in Engli
 ## 📄 License
 
 Chopi is licensed under the **Apache License 2.0**, matching the `linkXlink` reference repository. See [LICENSE](./LICENSE).
+

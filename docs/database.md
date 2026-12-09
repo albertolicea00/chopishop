@@ -2,7 +2,7 @@
 
 ## Project
 
-- Project name: `chopishop`
+- Project name: `Chopi Shop`
 - Project ref: `kdgwdqkkssltekrrtwhp`
 - Region: `us-east-1`
 - Keep this project linked; do not link the unrelated `Link X Link` project.
@@ -26,3 +26,4 @@ Auth triggers create profiles. Other triggers maintain follower and review aggre
 
 Create a new timestamped SQL file under `supabase/migrations/` for every schema change. Do not rewrite migrations after they have been applied. The initial schema is `202612090001_schema.sql`; category seed values are also included there so production receives them through `supabase db push`. `supabase/seed.sql` supports local development.
 `supabase/config.toml` is the tracked portable CLI configuration. The installed current CLI also generates a machine-local `config.jsonc`; it is ignored to avoid committing generated provider-secret templates.
+
