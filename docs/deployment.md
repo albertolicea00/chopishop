@@ -12,6 +12,10 @@ The hosted project is `chopishop` (`kdgwdqkkssltekrrtwhp`). Apply versioned migr
 
 Supabase Auth **Site URL** is `https://chopishop.vercel.app`; the allowed redirect URLs include `https://chopishop.vercel.app/auth/callback`. These settings were applied to the hosted project and verified with `supabase config pull --dry-run` (no remote differences). Registration and password recovery use this PKCE callback, which exchanges the one-time code for a session and validates the local destination before redirecting.
 
+Google sign-in uses the same callback. Create a Google OAuth Web client, set its JavaScript origin to `https://chopishop.vercel.app`, and set its authorized redirect URI to `https://kdgwdqkkssltekrrtwhp.supabase.co/auth/v1/callback`. Enable the Google provider in Supabase with that client ID and secret. The app callback is already allowed by Supabase Auth. Google OAuth is not active until those provider credentials are configured.
+
+Without a domain of your own, Google OAuth can be tested in Testing mode with explicitly listed test users. Publishing the consent screen to everyone requires verifying the domains associated with the app; a shared `vercel.app` hostname is not a domain Chopi can verify. Google therefore cannot be offered as a public production login until Chopi has an owned domain. See [Google's OAuth domain policy](https://developers.google.com/identity/verification/authentication-policy-compliance).
+
 The hosted project currently has no custom SMTP provider. Supabase's built-in sender is limited to team-authorized email addresses and 2 messages per hour, and is best-effort rather than production-grade. Before opening registration to the public, configure a transactional SMTP provider, verify the sender domain, and set its credentials and sender address in Supabase Auth. This requires provider-issued credentials; never commit them or put them in `NEXT_PUBLIC_` variables. See the [Supabase SMTP guide](https://supabase.com/docs/guides/auth/auth-smtp).
 
 ## Local preview

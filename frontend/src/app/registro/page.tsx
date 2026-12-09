@@ -4,6 +4,7 @@ import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Topbar from "@/components/topbar";
+import GoogleSignInButton from "@/components/google-sign-in-button";
 import { createClient } from "@/lib/supabase/client";
 
 export default function Register() {
@@ -67,6 +68,8 @@ export default function Register() {
           <span className="eyebrow">ÚNETE A CHOPI</span>
           <h1>Abre tu tienda</h1>
           <p className="muted">Crea una cuenta para publicar y conectar con compradores.</p>
+          <GoogleSignInButton nextPath="/dashboard/settings" />
+          <div className="authDivider"><span>o regístrate con correo</span></div>
           <form className="formCard innerForm" onSubmit={submit}>
             <label>Nombre de tienda<input required name="name" autoComplete="name" /></label>
             <label>Usuario<input required name="username" pattern="[a-zA-Z0-9_]{3,30}" autoComplete="username" /></label>
