@@ -4,4 +4,7 @@ const KEY="chopi_mock_products_v1";
 export function getProducts():Product[]{if(typeof window==="undefined")return seedProducts;try{const saved=localStorage.getItem(KEY);return saved?JSON.parse(saved) as Product[]:seedProducts}catch{return seedProducts}}
 export function saveProducts(products:Product[]){localStorage.setItem(KEY,JSON.stringify(products))}
 export function persistProducts(products:Product[]){saveProducts(products)}
+const FAVORITES_KEY="chopi_mock_favorites_v1";
+export function getFavorites():string[]{if(typeof window==="undefined")return [];try{return JSON.parse(localStorage.getItem(FAVORITES_KEY)||"[]") as string[]}catch{return []}}
+export function toggleFavorite(id:string):string[]{const next=getFavorites().includes(id)?getFavorites().filter(x=>x!==id):[...getFavorites(),id];localStorage.setItem(FAVORITES_KEY,JSON.stringify(next));return next}
 export function money(price:number,currency:string){return `${new Intl.NumberFormat("es-CU").format(price)} ${currency}`}
