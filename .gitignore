@@ -1,1 +1,4 @@
-.workspace/node_modules/`n.next/`nfrontend/node_modules/
+.workspace/
+node_modules/
+.next/
+frontend/node_modules/
