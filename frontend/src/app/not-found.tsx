@@ -1,0 +1,2 @@
+import Link from "next/link";
+export default function NotFound(){return <main className="shell emptyPage"><img src="/branding/chopi-mascot.svg" alt="Caimán Chopi"/><span className="eyebrow">ERROR 404</span><h1>Este anuncio se fue de paseo</h1><p className="muted">Puede que ya no esté disponible. Explora otras ofertas de la comunidad.</p><Link className="lime" href="/">Volver al feed</Link></main>}
