@@ -3,8 +3,10 @@
 import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { ArrowRight, LockKeyhole, X } from "lucide-react";
 import Topbar from "@/components/topbar";
 import GoogleSignInButton from "@/components/google-sign-in-button";
+import AuthBenefits from "@/components/auth-benefits";
 import { createClient } from "@/lib/supabase/client";
 
 type LoginFormProps = {
@@ -49,22 +51,32 @@ export default function LoginForm({ callbackError, nextPath }: LoginFormProps) {
   return (
     <>
       <Topbar />
-      <main className="shell formShell">
-        <div className="card formCard">
-          <span className="eyebrow">CHOPI · TU MERCADO LOCAL</span>
-          <h1>Inicia sesión</h1>
-          <p className="muted">Entra para seguir tiendas y gestionar tus anuncios.</p>
-          <GoogleSignInButton nextPath={destination} />
-          <div className="authDivider"><span>o entra con tu correo</span></div>
-          <form className="formCard innerForm" onSubmit={submit}>
-            <label>Correo electrónico<input name="email" type="email" autoComplete="email" required /></label>
-            <label>Contraseña<input name="password" type="password" autoComplete="current-password" required /></label>
-            <button className="lime full" disabled={loading}>{loading ? "Entrando…" : "Entrar a Chopi"}</button>
-          </form>
-          <p className="muted"><Link href="/recuperar-contrasena">¿Olvidaste tu contraseña?</Link></p>
-          {message && <p className="formError" role="alert">{message}</p>}
-          <p className="muted">¿No tienes cuenta? <Link href="/registro">Crea tu cuenta</Link></p>
-        </div>
+      <main className="shell formShell authPage">
+        <section className="card formCard authPanel" aria-labelledby="authTitle">
+          <Link className="authClose" href="/" aria-label="Cerrar e ir al inicio"><X size={21} /></Link>
+          <header className="authPanelHeader">
+            <h1 id="authTitle">Inicia sesión o regístrate</h1>
+            <p><LockKeyhole size={15} /> Tu acceso a Chopi está protegido</p>
+          </header>
+          <AuthBenefits />
+          <div className="authColumns">
+            <form className="authFields" onSubmit={submit}>
+              <p className="authColumnTitle">Entra con tu correo electrónico</p>
+              <label>Correo electrónico<input name="email" type="email" autoComplete="email" required /></label>
+              <label>Contraseña<input name="password" type="password" autoComplete="current-password" required /></label>
+              <button className="authSubmit full" disabled={loading}>{loading ? "Entrando…" : "Iniciar sesión"}<ArrowRight size={17} /></button>
+              <Link className="authHelpLink" href="/recuperar-contrasena">¿Olvidaste tu contraseña?</Link>
+            </form>
+            <div className="authOr" aria-hidden="true"><span>o</span></div>
+            <aside className="authSocial">
+              <p className="authColumnTitle">Continúa con una cuenta</p>
+              <GoogleSignInButton nextPath={destination} />
+              <p className="authSocialNote">Accede de forma rápida y segura con Google.</p>
+            </aside>
+          </div>
+          {message && <p className="formError authMessage" role="alert">{message}</p>}
+          <footer className="authPanelFooter"><span>¿Aún no tienes cuenta?</span> <Link href="/registro">Crea tu cuenta en Chopi</Link></footer>
+        </section>
       </main>
     </>
   );

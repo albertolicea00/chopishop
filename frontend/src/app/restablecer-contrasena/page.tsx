@@ -3,7 +3,9 @@
 import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { ArrowRight, LockKeyhole, X } from "lucide-react";
 import Topbar from "@/components/topbar";
+import AuthBenefits from "@/components/auth-benefits";
 import { createClient } from "@/lib/supabase/client";
 
 export default function ResetPassword() {
@@ -34,19 +36,20 @@ export default function ResetPassword() {
 
   return <>
     <Topbar />
-    <main className="shell formShell">
-      <div className="card formCard">
-        <span className="eyebrow">NUEVA CONTRASEÑA</span>
-        <h1>Recupera tu cuenta</h1>
-        <p className="muted">Elige una contraseña de al menos 8 caracteres.</p>
-        <form className="formCard innerForm" onSubmit={submit}>
+    <main className="shell formShell authPage">
+      <section className="card formCard authPanel authSinglePanel" aria-labelledby="authTitle">
+        <Link className="authClose" href="/" aria-label="Cerrar e ir al inicio"><X size={21} /></Link>
+        <header className="authPanelHeader"><h1 id="authTitle">Crea una contraseña nueva</h1><p><LockKeyhole size={15} /> Elige una contraseña segura</p></header>
+        <AuthBenefits />
+        <form className="authFields authSingleFields" onSubmit={submit}>
+          <p className="authColumnTitle">Actualiza la contraseña de tu cuenta</p>
           <label>Nueva contraseña<input name="password" type="password" minLength={8} autoComplete="new-password" required /></label>
           <label>Repite la contraseña<input name="confirmPassword" type="password" minLength={8} autoComplete="new-password" required /></label>
-          <button className="lime full" disabled={loading}>{loading ? "Guardando…" : "Guardar contraseña"}</button>
+          <button className="authSubmit full" disabled={loading}>{loading ? "Guardando…" : "Guardar contraseña"}<ArrowRight size={17} /></button>
         </form>
         {message && <p className="formError" role="alert">{message}</p>}
-        <p className="muted"><Link href="/login">Volver a iniciar sesión</Link></p>
-      </div>
+        <footer className="authPanelFooter"><Link href="/login">Volver a iniciar sesión</Link></footer>
+      </section>
     </main>
   </>;
 }

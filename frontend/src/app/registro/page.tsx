@@ -3,8 +3,10 @@
 import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { ArrowRight, LockKeyhole, X } from "lucide-react";
 import Topbar from "@/components/topbar";
 import GoogleSignInButton from "@/components/google-sign-in-button";
+import AuthBenefits from "@/components/auth-benefits";
 import { createClient } from "@/lib/supabase/client";
 
 export default function Register() {
@@ -63,26 +65,34 @@ export default function Register() {
   return (
     <>
       <Topbar />
-      <main className="shell formShell">
-        <div className="card formCard">
-          <span className="eyebrow">ÚNETE A CHOPI</span>
-          <h1>Abre tu tienda</h1>
-          <p className="muted">Crea una cuenta para publicar y conectar con compradores.</p>
-          <GoogleSignInButton nextPath="/dashboard/settings" />
-          <div className="authDivider"><span>o regístrate con correo</span></div>
-          <form className="formCard innerForm" onSubmit={submit}>
-            <label>Nombre de tienda<input required name="name" autoComplete="name" /></label>
-            <label>Usuario<input required name="username" pattern="[a-zA-Z0-9_]{3,30}" autoComplete="username" /></label>
-            <label>Correo electrónico<input required type="email" name="email" autoComplete="email" /></label>
-            <label>Contraseña<input required type="password" minLength={8} name="password" autoComplete="new-password" /></label>
-            <button className="lime full" disabled={loading}>{loading ? "Creando…" : "Crear cuenta"}</button>
-          </form>
+      <main className="shell formShell authPage">
+        <section className="card formCard authPanel" aria-labelledby="authTitle">
+          <Link className="authClose" href="/" aria-label="Cerrar e ir al inicio"><X size={21} /></Link>
+          <header className="authPanelHeader"><h1 id="authTitle">Crea tu cuenta en Chopi</h1><p><LockKeyhole size={15} /> Empieza a comprar y vender en Cuba</p></header>
+          <AuthBenefits />
+          <div className="authColumns registerColumns">
+            <form className="authFields" onSubmit={submit}>
+              <p className="authColumnTitle">Regístrate con tu correo</p>
+              <div className="authRegisterFields">
+                <label>Nombre de tienda<input required name="name" autoComplete="name" /></label>
+                <label>Usuario<input required name="username" pattern="[a-zA-Z0-9_]{3,30}" autoComplete="username" /></label>
+                <label className="authRegisterEmail">Correo electrónico<input required type="email" name="email" autoComplete="email" /></label>
+                <label className="authRegisterPassword">Contraseña<input required type="password" minLength={8} name="password" autoComplete="new-password" /></label>
+              </div>
+              <button className="authSubmit full" disabled={loading}>{loading ? "Creando…" : "Crear cuenta"}<ArrowRight size={17} /></button>
+            </form>
+            <div className="authOr" aria-hidden="true"><span>o</span></div>
+            <aside className="authSocial"><p className="authColumnTitle">Regístrate con una cuenta</p>
+              <GoogleSignInButton nextPath="/dashboard/settings" />
+              <p className="authSocialNote">Crea tu cuenta de forma rápida con Google.</p>
+            </aside>
+          </div>
           {message && <p className="formNotice" role="status">{message}</p>}
           {pendingEmail && <button className="secondary full" onClick={resendConfirmation} disabled={loading}>
             {loading ? "Enviando…" : "Reenviar correo de confirmación"}
           </button>}
-          <p className="muted">¿Ya tienes cuenta? <Link href="/login">Inicia sesión</Link></p>
-        </div>
+          <footer className="authPanelFooter"><span>¿Ya tienes cuenta?</span> <Link href="/login">Inicia sesión</Link></footer>
+        </section>
       </main>
     </>
   );
