@@ -92,8 +92,10 @@ export default function Home() {
   ), [products, query, province, category, currency, condition, delivery, followingOnly, following]);
 
   const popular = useMemo(() => [...filtered].sort((a, b) => (b.favorites + b.views * 0.1) - (a.favorites + a.views * 0.1)).slice(0, 4), [filtered]);
-  const popularIds = new Set(popular.map(item => item.id));
-  const recommended = filtered.filter(item => !popularIds.has(item.id));
+  const categoryShelves = useMemo(() => categoryOptions
+    .map(option => ({ ...option, products: filtered.filter(item => item.category === option.name).slice(0, 4) }))
+    .filter(shelf => shelf.products.length > 0)
+    .slice(0, 4), [categoryOptions, filtered]);
 
   async function loadMore() {
     if (loadingMore || !hasMore) return;
@@ -127,26 +129,31 @@ export default function Home() {
     setFavorites(current => already ? current.filter(id => id !== listingId) : [...current, listingId]);
   }
 
-  const renderCards = (items: Product[]) => <div className="marketGrid">
+  const renderCards = (items: Product[], className = "") => <div className={`marketGrid ${className}`}>
     {items.map(item => <ProductCard key={item.id} item={item} lowData={low} favorite={favorites.includes(item.id)} onFavorite={() => void toggleFavorite(item.id)} />)}
   </div>;
 
   return <>
     <Topbar />
     <main className="marketShell">
-      <section className="marketHero">
-        <div><span className="eyebrow">TU PRÓXIMA BUENA COMPRA ESTÁ AQUÍ</span><h1>Ofertas de Cuba,<br />directo de su gente.</h1>
-          <p>Tiendas locales, precios claros y contacto sin intermediarios.</p><a className="heroCta" href="#market">Explorar ofertas <span>↓</span></a></div>
-        <img src="/branding/chopi-mascot.svg" alt="Mascota caimán de Chopi" />
+      <section className="homeShowcase">
+        <div className="marketHero">
+          <span className="heroEyebrow">CHOPISHOP · COMPRA LOCAL</span>
+          <h1>Lo que buscas,<br />está más cerca.</h1>
+          <p>Descubre productos y tiendas de toda Cuba. Contacta directamente con cada vendedor.</p>
+          <a className="heroCta" href="#market">Explorar ofertas <span>↓</span></a>
+          <img src="/branding/chopi-mascot.svg" alt="Mascota caimán de Chopi" />
+        </div>
+        <section className="featuredRail" aria-labelledby="featuredTitle">
+          <div className="featuredRailHeading"><div><span className="eyebrow">LO MÁS VISTO</span><h2 id="featuredTitle">Encuentra algo especial</h2></div><a href="#market">Ver todo <span aria-hidden="true">→</span></a></div>
+          {loading ? <div className="featuredSkeleton" /> : popular.length ? renderCards(popular, "featuredGrid") : <div className="featuredEmpty"><span>✨</span><b>Tu próxima oferta favorita te espera</b><a href="#market">Explorar anuncios →</a></div>}
+        </section>
       </section>
       <nav id="categorias" className="categoryRail" aria-label="Categorías">
         {categories.map(item => <button key={item} className={`categoryTile ${category === item ? "selected" : ""}`} onClick={() => setCategory(item)}>
           <span>{categoryOptions.find(option => option.name === item)?.icon || categoryIcons[item] || "✨"}</span><b>{item}</b>
         </button>)}
       </nav>
-      <section id="market" className="marketHeading">
-        <div><span className="eyebrow">SELECCIÓN LOCAL</span><h2>Descubre en Chopi</h2></div><div className="marketCount">{filtered.length} anuncios</div>
-      </section>
       <section className="marketFilters" aria-label="Filtros de búsqueda">
         <button className={`filterPill ${followingOnly ? "active" : ""}`} onClick={() => setFollowingOnly(!followingOnly)}>♡ Siguiendo</button>
         <label className="filterPill deliveryPill"><input type="checkbox" checked={delivery} onChange={event => setDelivery(event.target.checked)} /> Domicilio</label>
@@ -155,10 +162,18 @@ export default function Home() {
         <select aria-label="Estado del producto" value={condition} onChange={event => setCondition(event.target.value)}><option value="Todas">Cualquier estado</option><option>Nuevo</option><option>Como nuevo</option><option>De uso</option></select>
       </section>
       {error && <div className="marketMessage" role="alert">{error}<button onClick={() => void load()}>Reintentar</button></div>}
+      <section id="market" className="marketHeading">
+        <div><span className="eyebrow">SELECCIÓN PARA DESCUBRIR</span><h2>Ofertas recomendadas para ti</h2></div><div className="marketCount">{filtered.length} anuncios</div>
+      </section>
       {loading ? <div className="marketGrid">{[1, 2, 3, 4, 5, 6].map(item => <article className="marketCard skeletonCard" key={item}><div className="marketImage skeleton" /><div className="marketCardBody"><div className="skeleton textSkeleton" /><div className="skeleton textSkeleton shortSkeleton" /></div></article>)}</div>
-        : filtered.length ? <>
-          {popular.length > 0 && <section className="productSection"><div className="productSectionHeading"><div><span className="eyebrow">LO MÁS BUSCADO</span><h2>Ofertas populares en Cuba</h2></div><span>Favoritas de la comunidad</span></div>{renderCards(popular)}</section>}
-          {recommended.length > 0 && <section className="productSection recommendedSection"><div className="productSectionHeading"><div><span className="eyebrow">MÁS PARA DESCUBRIR</span><h2>Ofertas recomendadas para ti</h2></div><span>Según lo que se mueve en Chopi</span></div>{renderCards(recommended)}</section>}
+        : filtered.length ? <>{renderCards(filtered, "recommendationPanel")}
+          <div className="categoryShelves">
+            {categoryShelves.map(shelf => <section className="categoryShelf" key={shelf.name}>
+              <div className="categoryShelfHeading"><div><span>{shelf.icon || categoryIcons[shelf.name] || "✨"}</span><h2>Explora {shelf.name}</h2></div>
+                <button onClick={() => setCategory(shelf.name)} aria-label={`Ver ${shelf.name}`}>→</button></div>
+              {renderCards(shelf.products, "shelfProducts")}
+            </section>)}
+          </div>
         </> : <section className="marketEmpty"><img src="/branding/chopi-mascot.svg" alt="Caimán Chopi" /><h2>No hay anuncios con esos filtros</h2><p>Prueba otra búsqueda o revisa las ofertas nuevas.</p><button onClick={() => { setQuery(""); setProvince("Toda Cuba"); setCategory("Todas"); setCurrency("Todas"); setCondition("Todas"); setDelivery(false); setFollowingOnly(false); }}>Limpiar filtros</button></section>}
       {hasMore && <div className="loadMore"><button className="chip" onClick={() => void loadMore()} disabled={loadingMore}>{loadingMore ? "Cargando…" : "Cargar más anuncios"}</button></div>}
     </main>

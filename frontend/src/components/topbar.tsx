@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { Heart, Search, Store, UserRound } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { PROVINCES } from "@/lib/cuba-locations";
 
@@ -33,13 +34,14 @@ export default function Topbar() {
 
   return (
     <header className="top">
+      <div className="headerMessage"><span>Compra local</span><i /> <span>Trato directo con vendedores</span><i /> <span>Ofertas de toda Cuba</span></div>
       <div className="topMain shell">
         <Link className="brand" href="/" aria-label="ChopiShop, inicio">
-          <img className="logoImg" src="/branding/logo.svg" alt="ChopiShop" />
+          <span className="brandWordmark">CHOPI<span>SHOP</span></span>
         </Link>
         <form action="/" className="searchForm" role="search">
           <input className="search" name="q" placeholder="¿Qué estás buscando?" aria-label="Buscar anuncios" />
-          <button aria-label="Buscar">⌕</button>
+          <button aria-label="Buscar"><Search size={19} strokeWidth={2.5} /></button>
         </form>
         <select aria-label="Provincia" className="chip province" value={province} onChange={event => chooseProvince(event.target.value)}>
           <option>Toda Cuba</option>
@@ -50,16 +52,17 @@ export default function Topbar() {
           setSaving(next);
           localStorage.setItem("chopi_data_saver", String(next));
           window.dispatchEvent(new Event("chopi-data-saver"));
-        }}>{saving ? "◉ Ahorro" : "◉ Datos"}</button>
+        }}>{saving ? "Ahorro" : "Datos"}</button>
+        <Link className="headerIconLink" href="/favoritos" aria-label="Favoritos"><Heart size={21} /><span>Favoritos</span></Link>
         {signedIn
-          ? <button type="button" className="authLink" onClick={() => void signOut()}>Salir</button>
-          : <Link className="authLink" href="/login">Entrar</Link>}
+          ? <button type="button" className="authLink headerIconLink" onClick={() => void signOut()}><UserRound size={21} /><span>Salir</span></button>
+          : <Link className="authLink headerIconLink" href="/login"><UserRound size={21} /><span>Entrar</span></Link>}
       </div>
       <nav className="topCategories" aria-label="Categorías populares">
         <div className="topCategoriesInner">
-          <Link href="/#market">Todo</Link>
+          <Link href="/#market" className="allCategoriesLink"><Store size={15} /> Categorías</Link>
           {quickCategories.map(item => <Link key={item} href={`/?categoria=${encodeURIComponent(item)}#market`}>{item}</Link>)}
-          <Link href="/dashboard/listings/new" className="sellLink">Publicar anuncio <span aria-hidden="true">＋</span></Link>
+          <Link href="/dashboard/listings/new" className="sellLink">Vender en Chopi <span aria-hidden="true">＋</span></Link>
         </div>
       </nav>
     </header>
