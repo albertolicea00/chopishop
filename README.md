@@ -1,4 +1,4 @@
-# Chopi
+# Chopi Shop
 
 > **Compra y vende en Cuba.** Descubre tiendas locales, encuentra ofertas por provincia y contacta directamente con vendedores.
 
@@ -46,68 +46,6 @@ The interface is designed for constrained mobile connections: compact cards, com
 - **Hosting:** Vercel
 - **Shared domain data:** TypeScript constants and listing schemas in `shared/`
 
-## 🗂️ Repository layout
-
-```text
-chopishop/
-├── AGENTS.md                 # Repository-wide engineering and language rules
-├── assets/branding/          # Source Chopi SVG brand assets
-├── docs/                     # Architecture, database, frontend and deployment guides
-├── frontend/
-│   ├── public/               # PWA files and public branding assets
-│   └── src/
-│       ├── app/              # Feed, listing, profile, auth and dashboard routes
-│       ├── components/       # Shared navigation and UI
-│       ├── hooks/            # Browser image compression
-│       └── lib/              # Mock repository and formatters
-├── shared/
-│   ├── constants/            # Cuba locations and currencies
-│   └── schemas/              # Listing contracts and validation
-└── supabase/
-    ├── migrations/           # Versioned PostgreSQL schema changes
-    ├── seed.sql              # Local starter category data
-    └── config.toml            # Portable Supabase CLI configuration
-```
-
-## 🏁 Quick start
-
-Requirements: Node.js 20 or newer, npm, and optionally the Supabase CLI.
-
-```bash
-cd frontend
-npm install
-npm run dev
-```
-
-Open `http://localhost:3000`.
-
-Useful checks from `frontend/`:
-
-```bash
-npm run typecheck
-npm run build
-```
-
-## 🔐 Supabase setup
-
-The hosted project is **Chopi Shop**, project ref `kdgwdqkkssltekrrtwhp`, region `us-east-1`. The repository is linked to this project. Do not link this workspace to the unrelated `Link X Link` Supabase project.
-
-Configure browser-safe environment variables in `frontend/.env.local` for local work:
-
-```dotenv
-NEXT_PUBLIC_SUPABASE_URL=https://kdgwdqkkssltekrrtwhp.supabase.co
-NEXT_PUBLIC_SUPABASE_ANON_KEY=your_publishable_or_anon_key
-```
-
-Apply reviewed migrations with:
-
-```bash
-supabase db push --remote --dry-run
-supabase db push --remote
-```
-
-Never expose a Supabase service-role or secret key through a `NEXT_PUBLIC_` variable or frontend bundle. See [Database guide](./docs/database.md) for schema and policy details.
-
 ## ☁️ Deployment
 
 The Vercel project `chopishop` is rooted at `frontend/` and is live at [chopishop.vercel.app](https://chopishop.vercel.app). Its public Supabase URL and publishable key variables are configured in Vercel. The public source repository is [albertolicea00/chopishop](https://github.com/albertolicea00/chopishop).
@@ -125,7 +63,8 @@ On mobile, use the browser's **Install app** or **Add to Home Screen** action. A
 | File | Contents |
 | --- | --- |
 | [`AGENTS.md`](./AGENTS.md) | Monorepo language, naming, security and engineering rules |
-| [`docs/architecture.md`](./docs/architecture.md) | Runtime architecture and trust boundaries |
+| [`CONTRIBUTING.md`](./CONTRIBUTING.md) | Local setup and contribution workflow |
+| [`docs/architecture.md`](./docs/architecture.md) | Repository layout, runtime architecture, data flow and trust boundaries |
 | [`docs/database.md`](./docs/database.md) | Tables, RLS, triggers, Storage and migrations |
 | [`docs/frontend.md`](./docs/frontend.md) | Routes, UI conventions and local development |
 | [`docs/mock-data.md`](./docs/mock-data.md) | Demo local-storage keys and production replacement boundary |
@@ -134,7 +73,7 @@ On mobile, use the browser's **Install app** or **Add to Home Screen** action. A
 
 ## 🤝 Contributing
 
-Contributions are welcome. Keep code identifiers and technical comments in English, keep user-facing copy in Spanish, add schema changes as new migrations, and update the relevant documentation. Use Conventional Commits such as `feat:`, `fix:`, `docs:`, `build:`, and `chore:`. Never commit credentials or service-role keys.
+See [CONTRIBUTING.md](./CONTRIBUTING.md) for setup, local development, Supabase configuration, and contribution guidelines.
 
 ## 📄 License
 

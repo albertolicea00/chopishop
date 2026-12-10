@@ -26,4 +26,4 @@ The service worker caches the static application shell and versioned Next.js scr
 
 ## Local development
 
-From `frontend/`, run `npm install`, `npm run dev`, and `npm run typecheck`. Configure `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` for local use. Never expose a service-role key to browser code.
+See the root [Contributing guide](../CONTRIBUTING.md) for prerequisites, environment setup, and development commands.
