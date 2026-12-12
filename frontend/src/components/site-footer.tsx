@@ -53,7 +53,6 @@ export default function SiteFooter() {
           <div><h3>Pago y entrega</h3><p>Acuerda directamente con el vendedor el pago, la entrega y sus condiciones.</p></div>
           <div><h3>Conecta con Chopi</h3><p>Explora las tiendas y ofertas de tu comunidad.</p><Link href="/registro">Únete a Chopi <span aria-hidden="true">→</span></Link></div>
         </section>
-        <div className="footerBenefits"><span>Compra local</span><i /><span>Trato directo</span><i /><span>Vendedores de toda Cuba</span><i /><span>Marketplace hecho para Cuba</span></div>
         <div className="footerBottom">
           <Link className="footerWordmark" href="/">CHOPI<span>SHOP</span></Link>
           <span>© {new Date().getFullYear()} ChopiShop · Todos los derechos reservados</span>
