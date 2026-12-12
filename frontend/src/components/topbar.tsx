@@ -16,13 +16,20 @@ export default function Topbar() {
   useEffect(() => {
     const supabase = createClient();
     setSaving(localStorage.getItem("chopi_data_saver") === "true");
+    setProvince(localStorage.getItem("chopi_province") || "Toda Cuba");
     supabase.auth.getUser().then(({ data }) => setSignedIn(Boolean(data.user)));
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => setSignedIn(Boolean(session?.user)));
-    return () => subscription.unsubscribe();
+    const onProvince = (event: Event) => setProvince((event as CustomEvent<string>).detail);
+    window.addEventListener("chopi-province", onProvince);
+    return () => {
+      subscription.unsubscribe();
+      window.removeEventListener("chopi-province", onProvince);
+    };
   }, []);
 
   function chooseProvince(value: string) {
     setProvince(value);
+    localStorage.setItem("chopi_province", value);
     window.dispatchEvent(new CustomEvent("chopi-province", { detail: value }));
   }
 

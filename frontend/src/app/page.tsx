@@ -68,6 +68,7 @@ export default function Home() {
   useEffect(() => {
     void load();
     setLow(localStorage.getItem("chopi_data_saver") === "true");
+    setProvince(localStorage.getItem("chopi_province") || "Toda Cuba");
     const onSaver = () => setLow(localStorage.getItem("chopi_data_saver") === "true");
     const onProvince = (event: Event) => setProvince((event as CustomEvent<string>).detail);
     window.addEventListener("chopi-data-saver", onSaver);
@@ -82,6 +83,12 @@ export default function Home() {
       window.removeEventListener("chopi-province", onProvince);
     };
   }, [load]);
+
+  function chooseProvince(value: string) {
+    setProvince(value);
+    localStorage.setItem("chopi_province", value);
+    window.dispatchEvent(new CustomEvent("chopi-province", { detail: value }));
+  }
 
   const categories = ["Todas", ...categoryOptions.map(item => item.name)];
   const filtered = useMemo(() => products.filter(item =>
@@ -157,7 +164,7 @@ export default function Home() {
       <section className="marketFilters" aria-label="Filtros de búsqueda">
         <button className={`filterPill ${followingOnly ? "active" : ""}`} onClick={() => setFollowingOnly(!followingOnly)}>♡ Siguiendo</button>
         <label className="filterPill deliveryPill"><input type="checkbox" checked={delivery} onChange={event => setDelivery(event.target.checked)} /> Domicilio</label>
-        <select aria-label="Provincia" value={province} onChange={event => setProvince(event.target.value)}><option>Toda Cuba</option>{PROVINCES.map(item => <option key={item}>{item}</option>)}</select>
+        <select aria-label="Provincia" value={province} onChange={event => chooseProvince(event.target.value)}><option>Toda Cuba</option>{PROVINCES.map(item => <option key={item}>{item}</option>)}</select>
         <select aria-label="Moneda" value={currency} onChange={event => setCurrency(event.target.value)}><option value="Todas">Cualquier moneda</option><option>CUP</option><option>USD</option></select>
         <select aria-label="Estado del producto" value={condition} onChange={event => setCondition(event.target.value)}><option value="Todas">Cualquier estado</option><option>Nuevo</option><option>Como nuevo</option><option>De uso</option></select>
       </section>
