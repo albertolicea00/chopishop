@@ -2,7 +2,7 @@
 
 ## Vercel projects
 
-The repository contains three independent Next.js apps and one shared UI workspace. Configure three Vercel projects from the same Git repository:
+The repository contains three independent Next.js apps and one shared UI workspace. These three Vercel projects are connected to the same Git repository:
 
 | Vercel project | Root Directory | Free project URL | Purpose |
 | --- | --- | --- | --- |
@@ -10,16 +10,18 @@ The repository contains three independent Next.js apps and one shared UI workspa
 | `chopishop-admin` | `admin/web` | `https://chopishop-admin.vercel.app` | Seller listing and store management |
 | `chopishop-console` | `control/web` | `https://chopishop-console.vercel.app` | Chopi shop operations and moderation |
 
-The existing `chopishop` Vercel project still points at the old `frontend/` directory. Change its Root Directory to `store/web` before the next deployment, then create the other two Vercel projects with the roots above. For all three projects, enable **Include source files outside of the Root Directory** so the npm workspace can access `shared/ui`. Use the repository-root `package-lock.json` and npm workspace install. These dashboard settings have not been changed and no project has been deployed by this repository change.
+All three projects use their listed Root Directory, include source files outside that directory for `shared/ui`, use Node.js 26, and build with `npm install` / `npm run build`. The two new projects have no production deployment yet; their `vercel.app` URLs become active after their first production deployment. The existing store deployment remains live until its next deployment applies the new `store/web` root.
+
+Vercel's Git integration deploys pushes to the connected `main` branch; a local commit alone does not deploy. Vercel's monorepo detection skips apps unaffected by a change when npm workspace dependencies are declared. A change to `shared/ui` is a dependency of all three apps and should rebuild all three. No GitHub Actions workflow is needed. See [Vercel monorepo deployment behavior](https://vercel.com/docs/monorepos).
 
 The free `vercel.app` hostname does not give Chopi DNS control to create nested hosts such as `admin.chopishop.vercel.app`. The project-specific free URLs above work without buying a domain. If Chopi later owns a domain, each Vercel project can be assigned a subdomain. Vercel can also route paths to multiple projects through a separate proxy project and rewrites, but that is not set up now. See [Vercel monorepos](https://vercel.com/docs/monorepos), [monorepo FAQ](https://vercel.com/docs/monorepos/monorepo-faq), and [custom domains](https://vercel.com/docs/domains/working-with-domains/add-a-domain).
 
-All three projects need the same browser-safe Supabase variables:
+All three projects have the same browser-safe Supabase variables set for Production, Preview, and Development:
 
 - `NEXT_PUBLIC_SUPABASE_URL`
 - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
 
-Set the public app URL variables in each project so cross-app links use the active deployment URLs:
+Cross-app URL constants default to the project URLs listed above. Set these optional public environment variables only when overriding those defaults:
 
 - Store: `NEXT_PUBLIC_STORE_URL=https://chopishop.vercel.app`
 - Seller workspace: `NEXT_PUBLIC_ADMIN_URL=https://chopishop-admin.vercel.app`
@@ -31,7 +33,7 @@ Do not add a Supabase service-role key to browser variables.
 
 The hosted project is `chopishop` (`kdgwdqkkssltekrrtwhp`) in `us-east-1`. Apply versioned migrations only after reviewing the dry run. The production database is at migration `202612090008`; never target `Link X Link`.
 
-Keep Supabase Auth **Site URL** at `https://chopishop.vercel.app`. Add these callback URLs to the Auth redirect allowlist:
+Keep Supabase Auth **Site URL** at `https://chopishop.vercel.app`. The hosted project's Auth redirect allowlist now includes:
 
 - `https://chopishop.vercel.app/auth/callback`
 - `https://chopishop-admin.vercel.app/auth/callback`

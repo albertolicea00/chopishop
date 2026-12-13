@@ -38,3 +38,4 @@ These instructions apply to the entire monorepo.
 - Supabase project: `chopishop`, ref `kdgwdqkkssltekrrtwhp`, region `us-east-1`.
 - Never link this repository to the unrelated Supabase project `Link X Link`.
 - The default free Vercel domains are project URLs, not nested subdomains. Branded subdomains require an owned domain and DNS control.
+- Vercel Git integration deploys commits pushed to `main`; local commits do not deploy. Keep workspace dependencies explicit so Vercel can skip unaffected apps, and expect changes to `shared/ui/` to affect all three projects. Do not add GitHub Actions just to deploy these apps.
