@@ -1,5 +1,8 @@
 .workspace/
 node_modules/
 .next/
-frontend/node_modules/
-frontend/*.tsbuildinfo
+**/node_modules/
+**/.next/
+**/*.tsbuildinfo
+.env*
+!.env.example

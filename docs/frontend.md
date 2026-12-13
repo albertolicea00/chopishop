@@ -1,4 +1,10 @@
-# Frontend
+# Frontend projects
+
+Chopi has three Next.js projects in the same npm monorepo. They share UI and domain code through `shared/ui` and `shared/`.
+
+- `store/web` is the buyer marketplace, account app, and public storefront.
+- `admin/web` is the seller workspace.
+- `control/web` is Chopi's shop operations and moderation app; it is not a global platform super-admin.
 
 ## Production routes
 
@@ -9,12 +15,12 @@
 - `/login` and `/registro`: Supabase Auth email/password and Google OAuth flows with confirmation-email resend. Google OAuth requires enabling the Google provider in Supabase with credentials from Google Cloud.
 - `/recuperar-contrasena` and `/restablecer-contrasena`: email recovery and authenticated password update through the PKCE callback.
 - `/favoritos`: authenticated user's saved listings.
-- `/dashboard`: seller metrics and inventory.
-- `/dashboard/listings`: listing status, price, stock, bump, full editing, and removal actions.
-- `/dashboard/listings/new`: WebP image compression, Storage upload, and listing creation.
-- `/dashboard/settings`: public store profile, avatar/cover uploads, and contact settings.
-- `/admin`: report moderation, seller verification, and category management. Report actions are available on listings and profiles. Middleware is a convenience gate; RLS remains authoritative.
-- `/admin/importar`: idempotent JSON import of temporary listings and display-only seller profiles; each item requires a stable source reference.
+- `admin/web /dashboard`: seller metrics and inventory.
+- `admin/web /dashboard/listings`: listing status, price, stock, bump, full editing, and removal actions.
+- `admin/web /dashboard/listings/new`: WebP image compression, Storage upload, and listing creation.
+- `admin/web /dashboard/settings`: public store profile, avatar/cover uploads, and contact settings.
+- `control/web /admin`: report moderation, seller verification, and category management. Report actions are available on listings and profiles. Middleware is a convenience gate; RLS remains authoritative.
+- `control/web /admin/importar`: idempotent JSON import of temporary listings and display-only seller profiles; each item requires a stable source reference.
 
 ## UI and accessibility
 

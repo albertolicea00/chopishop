@@ -1,0 +1,12 @@
+{
+  "name": "chopi-web",
+  "private": true,
+  "workspaces": ["store/web", "admin/web", "control/web", "shared/ui"],
+  "scripts": {
+    "dev:store": "npm run dev --workspace @chopi/store",
+    "dev:admin": "npm run dev --workspace @chopi/admin",
+    "dev:control": "npm run dev --workspace @chopi/control",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "build": "npm run build --workspaces --if-present"
+  }
+}

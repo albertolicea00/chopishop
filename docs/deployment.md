@@ -1,35 +1,64 @@
 # Deployment
 
-## Vercel
+## Vercel projects
 
-The Vercel project `chopishop` uses `frontend/` as its root directory. Production is live at `https://chopishop.vercel.app`. Required browser-safe variables are `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`. Do not add a service-role key to browser variables.
+The repository contains three independent Next.js apps and one shared UI workspace. Configure three Vercel projects from the same Git repository:
 
-Deploy from the project root after connecting the repository, or use the Vercel project deployment workflow. Verify the production deployment is ready and open the exact production URL before announcing success.
+| Vercel project | Root Directory | Free project URL | Purpose |
+| --- | --- | --- | --- |
+| `chopishop` | `store/web` | `https://chopishop.vercel.app` | Buyer marketplace and public storefronts |
+| `chopishop-admin` | `admin/web` | `https://chopishop-admin.vercel.app` | Seller listing and store management |
+| `chopishop-console` | `control/web` | `https://chopishop-console.vercel.app` | Chopi shop operations and moderation |
 
-### Planned host layout
+The existing `chopishop` Vercel project still points at the old `frontend/` directory. Change its Root Directory to `store/web` before the next deployment, then create the other two Vercel projects with the roots above. For all three projects, enable **Include source files outside of the Root Directory** so the npm workspace can access `shared/ui`. Use the repository-root `package-lock.json` and npm workspace install. These dashboard settings have not been changed and no project has been deployed by this repository change.
 
-Keep one Next.js codebase and the current Vercel deployment for now. The intended host roles are:
+The free `vercel.app` hostname does not give Chopi DNS control to create nested hosts such as `admin.chopishop.vercel.app`. The project-specific free URLs above work without buying a domain. If Chopi later owns a domain, each Vercel project can be assigned a subdomain. Vercel can also route paths to multiple projects through a separate proxy project and rewrites, but that is not set up now. See [Vercel monorepos](https://vercel.com/docs/monorepos), [monorepo FAQ](https://vercel.com/docs/monorepos/monorepo-faq), and [custom domains](https://vercel.com/docs/domains/working-with-domains/add-a-domain).
 
-- `chopishop.vercel.app`: public marketplace for buyers.
-- `seller.chopishop.vercel.app`: public seller storefront entry point, resolved to a seller's page.
-- `admin.chopishop.vercel.app`: seller workspace for managing listings and shop details.
-- `control.chopishop.vercel.app`: Chopi shop operations and configuration; this is not a global platform super-admin.
+All three projects need the same browser-safe Supabase variables:
 
-These hosts are a future routing plan only. Do not create separate apps, deploy extra projects, or change the current routes until that work is requested. The current free `vercel.app` project URL does not give Chopi DNS control over nested names such as `seller.chopishop.vercel.app`; Vercel-generated free URLs are assigned per project. For now, keep the experiences on paths in the existing app. Exact subdomains require a domain Chopi controls, after which they can be attached to the existing Vercel project and routed to the right experience. See Vercel's [domain setup guide](https://vercel.com/docs/domains/working-with-domains/add-a-domain) and [domain overview](https://vercel.com/docs/domains/working-with-domains).
+- `NEXT_PUBLIC_SUPABASE_URL`
+- `NEXT_PUBLIC_SUPABASE_ANON_KEY`
 
-## Supabase
+Set the public app URL variables in each project so cross-app links use the active deployment URLs:
 
-The hosted project is `chopishop` (`kdgwdqkkssltekrrtwhp`). Apply versioned migrations with `supabase db push --remote --yes` after reviewing the dry run. The production database is at migration `202612090008`; use the Supabase Management API query endpoint only when the database pooler is unavailable, then record and verify the matching migration version. Never target `Link X Link`.
+- Store: `NEXT_PUBLIC_STORE_URL=https://chopishop.vercel.app`
+- Seller workspace: `NEXT_PUBLIC_ADMIN_URL=https://chopishop-admin.vercel.app`
+- Control app: `NEXT_PUBLIC_CONTROL_URL=https://chopishop-console.vercel.app`
 
-Supabase Auth **Site URL** is `https://chopishop.vercel.app`; the allowed redirect URLs include `https://chopishop.vercel.app/auth/callback`. These settings were applied to the hosted project and verified with `supabase config pull --dry-run` (no remote differences). Registration and password recovery use this PKCE callback, which exchanges the one-time code for a session and validates the local destination before redirecting.
+Do not add a Supabase service-role key to browser variables.
 
-Google sign-in uses the same callback. Create a Google OAuth Web client, set its JavaScript origin to `https://chopishop.vercel.app`, and set its authorized redirect URI to `https://kdgwdqkkssltekrrtwhp.supabase.co/auth/v1/callback`. Enable the Google provider in Supabase with that client ID and secret. The app callback is already allowed by Supabase Auth. Google OAuth is not active until those provider credentials are configured.
+## Supabase Auth and OAuth
 
-Without a domain of your own, Google OAuth can be tested in Testing mode with explicitly listed test users. Publishing the consent screen to everyone requires verifying the domains associated with the app; a shared `vercel.app` hostname is not a domain Chopi can verify. Google therefore cannot be offered as a public production login until Chopi has an owned domain. See [Google's OAuth domain policy](https://developers.google.com/identity/verification/authentication-policy-compliance).
+The hosted project is `chopishop` (`kdgwdqkkssltekrrtwhp`) in `us-east-1`. Apply versioned migrations only after reviewing the dry run. The production database is at migration `202612090008`; never target `Link X Link`.
 
-The hosted project currently has no custom SMTP provider. Supabase's built-in sender is limited to team-authorized email addresses and 2 messages per hour, and is best-effort rather than production-grade. Before opening registration to the public, configure a transactional SMTP provider, verify the sender domain, and set its credentials and sender address in Supabase Auth. This requires provider-issued credentials; never commit them or put them in `NEXT_PUBLIC_` variables. See the [Supabase SMTP guide](https://supabase.com/docs/guides/auth/auth-smtp).
+Keep Supabase Auth **Site URL** at `https://chopishop.vercel.app`. Add these callback URLs to the Auth redirect allowlist:
 
-## Local preview
+- `https://chopishop.vercel.app/auth/callback`
+- `https://chopishop-admin.vercel.app/auth/callback`
+- `https://chopishop-console.vercel.app/auth/callback`
 
-Run `npm install` and `npm run dev` from `frontend/`. For the release gate, run `npm run typecheck` and `npm run build` from the same directory, then inspect the deployment logs and live site.
+Each project uses a separate browser origin and Supabase session cookie, so users authenticate separately in each app. Google sign-in uses each app's local callback; configure the Google OAuth Web client with all three JavaScript origins and keep the Supabase callback URI `https://kdgwdqkkssltekrrtwhp.supabase.co/auth/v1/callback`. The Google provider is not active until its client credentials are configured in Supabase.
 
+Without a domain of your own, Google OAuth can be tested in Testing mode with explicitly listed test users. Publishing the consent screen to everyone requires verifying an owned domain; a shared `vercel.app` hostname is not a domain Chopi can verify. See [Google's OAuth domain policy](https://developers.google.com/identity/verification/authentication-policy-compliance).
+
+The hosted project currently has no custom SMTP provider. Supabase's built-in sender is limited to team-authorized email addresses and 2 messages per hour, and is best-effort. Before opening registration to the public, configure a transactional SMTP provider, verify the sender domain, and set its credentials and sender address in Supabase Auth. Keep provider-issued credentials out of source control and `NEXT_PUBLIC_` variables. See the [Supabase SMTP guide](https://supabase.com/docs/guides/auth/auth-smtp).
+
+## Local development and validation
+
+Install dependencies from the repository root, then run a project:
+
+```bash
+npm install
+npm run dev:store
+npm run dev:admin
+npm run dev:control
+```
+
+The apps use ports 3000, 3001, and 3002. Copy `.env.example` to each app's directory as `.env.local` and fill in the Supabase values and app URLs. Run validation from the repository root:
+
+```bash
+npm run typecheck
+npm run build
+```
+
+Before announcing a deployment, inspect the deployment logs and open the exact deployed URL.

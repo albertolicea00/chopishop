@@ -44,20 +44,20 @@ Temporary launch content uses `listings.is_seeded` and display-only rows in `imp
 
 ## 🧰 Technology
 
-- **Web:** Next.js App Router, React, TypeScript, responsive CSS
+- **Web:** Three Next.js App Router projects (`store`, `admin`, `control`) in one npm monorepo, sharing UI and domain code
 - **Backend:** Supabase Auth, PostgreSQL, Row Level Security and Storage
 - **Hosting:** Vercel
 - **Shared domain data:** TypeScript constants and listing schemas in `shared/`
 
 ## ☁️ Deployment
 
-The Vercel project `chopishop` is rooted at `frontend/` and is live at [chopishop.vercel.app](https://chopishop.vercel.app). Its public Supabase URL and publishable key variables are configured in Vercel. The public source repository is [albertolicea00/chopishop](https://github.com/albertolicea00/chopishop).
+The intended Vercel projects are `chopishop` (`store/web`), `chopishop-admin` (`admin/web`), and `chopishop-console` (`control/web`). The existing Vercel project still needs its root changed from `frontend/` to `store/web`; the other two projects and dashboard settings have not been created. See [Deployment guide](./docs/deployment.md). The public source repository is [albertolicea00/chopishop](https://github.com/albertolicea00/chopishop).
 
 See [Deployment guide](./docs/deployment.md) for the release process and environment setup.
 
 ## 📲 Progressive Web App
 
-The manifest, install icon, service worker and offline page live in `frontend/public/`. The worker caches the static shell and brand assets, then falls back to an offline page when navigation cannot reach the network. Listings and account state are fetched from Supabase and are not available offline.
+The storefront manifest, install icon, service worker and offline page live in `store/web/public/`. The worker caches the static shell and brand assets, then falls back to an offline page when navigation cannot reach the network. Listings and account state are fetched from Supabase and are not available offline. Native wrappers are planned under `store/mobile/` and will reuse the storefront.
 
 On mobile, use the browser's **Install app** or **Add to Home Screen** action. A service worker cache is not a replacement for server-backed offline data synchronization.
 

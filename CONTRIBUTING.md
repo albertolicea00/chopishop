@@ -8,14 +8,15 @@ Thank you for helping improve Chopi. This guide covers the local setup and the c
 - Git.
 - Supabase CLI only when working with database migrations or the local Supabase stack.
 
-## Set up the web app
+## Set up the web apps
 
 From the repository root:
 
 ```bash
-cd frontend
 npm install
-cp .env.example .env.local
+Copy-Item .env.example store/web/.env.local
+Copy-Item .env.example admin/web/.env.local
+Copy-Item .env.example control/web/.env.local
 ```
 
 Fill in the browser-safe Supabase values in `.env.local` when the feature needs a Supabase connection:
@@ -25,13 +26,15 @@ NEXT_PUBLIC_SUPABASE_URL=https://your-project-ref.supabase.co
 NEXT_PUBLIC_SUPABASE_ANON_KEY=your_publishable_or_anon_key
 ```
 
-Start the development server from `frontend/`:
+Start each app from the repository root:
 
 ```bash
-npm run dev
+npm run dev:store
+npm run dev:admin
+npm run dev:control
 ```
 
-Open [http://localhost:3000](http://localhost:3000).
+The apps run at `http://localhost:3000`, `http://localhost:3001`, and `http://localhost:3002`.
 
 ## Supabase development
 
@@ -48,7 +51,7 @@ Never put service-role or secret keys in frontend code, `.env.example`, or any `
 
 ## Before submitting
 
-Run these checks from `frontend/` after relevant changes:
+Run these checks from the repository root after relevant changes:
 
 ```bash
 npm run typecheck
@@ -61,6 +64,6 @@ Also review the changed files and update the relevant documentation when behavio
 
 - Write identifiers and code comments in English. Keep user-facing product copy in Spanish.
 - Preserve strict TypeScript and the low-data mobile experience. Lazy-load marketplace images, prefer thumbnails, and respect the data-saver preference.
-- Keep reusable domain values in `shared/` instead of duplicating them in the frontend.
+- Keep reusable UI in `shared/ui/` and canonical domain values in `shared/` instead of duplicating them across apps.
 - Do not commit credentials, `.env.local`, generated output, or user data.
 - Use Conventional Commit prefixes: `feat:`, `fix:`, `docs:`, `build:`, `chore:`, or `refactor:`.

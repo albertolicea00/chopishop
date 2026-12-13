@@ -11,15 +11,19 @@ These instructions apply to the entire monorepo.
 
 ## Monorepo layout
 
-- `frontend/`: Next.js App Router application. Keep pages in `frontend/src/app`, reusable UI in `frontend/src/components`, and feature logic in `frontend/src/features` or `frontend/src/lib`.
-- `shared/`: reusable TypeScript constants, types, and validation schemas. Do not duplicate shared domain data in the frontend.
+- `store/web/`: Next.js App Router marketplace, accounts, and public seller storefronts.
+- `store/mobile/`: Capacitor native wrappers that reuse the storefront web experience.
+- `admin/web/`: separate Next.js seller workspace for listings and shop management.
+- `control/web/`: separate Next.js Chopi shop operations and moderation app; it is not a global platform super-admin.
+- `shared/ui/`: reusable React UI, hooks, Supabase helpers, and styles.
+- `shared/`: canonical shared TypeScript constants, types, and validation schemas. Do not duplicate shared domain data in an app.
 - `supabase/`: versioned SQL migrations, seed data, and Supabase CLI configuration. Never edit an already-applied migration; add a forward migration instead.
-- `assets/branding/`: source SVG brand assets. Public copies served by Next.js live in `frontend/public/branding/`.
-- `docs/`: architecture, schema, frontend, local mock, and deployment documentation. Update the relevant document when behavior or setup changes.
+- `assets/branding/`: source SVG brand assets. Public copies served by the storefront live in `store/web/public/branding/`.
+- `docs/`: architecture, schema, frontend, local mock, and deployment documentation.
 
 ## Engineering requirements
 
-- Preserve strict TypeScript. Run `npm run typecheck` from `frontend/` after TypeScript changes.
+- Preserve strict TypeScript. Run `npm run typecheck` from the repository root after TypeScript changes.
 - Keep the low-data mobile experience: lazy-load product media, prefer thumbnails, and respect the global data-saver preference.
 - Keep secrets out of source control. Only public browser-safe Supabase configuration may use `NEXT_PUBLIC_` variables. Never put a service-role key in frontend code or deployment browser variables.
 - Enforce authorization in Supabase RLS and trusted server code; UI checks are not authorization.
@@ -29,8 +33,8 @@ These instructions apply to the entire monorepo.
 
 ## Deployment targets
 
-- Vercel project: `chopishop`, root directory `frontend`, production domain `chopishop.vercel.app`.
+- Vercel projects share this repository: `chopishop` rooted at `store/web`, `chopishop-admin` rooted at `admin/web`, and `chopishop-console` rooted at `control/web`.
+- Each Vercel app must include source files outside its root so it can compile `shared/ui/` and use the root npm workspace lockfile.
 - Supabase project: `chopishop`, ref `kdgwdqkkssltekrrtwhp`, region `us-east-1`.
 - Never link this repository to the unrelated Supabase project `Link X Link`.
-
-- Deployment note: the frontend root is uploaded independently to Vercel, so domain constants required at runtime must be imported from rontend/src/lib; keep shared/ as the canonical cross-package copy and update both copies together until the build is moved to a workspace root.
+- The default free Vercel domains are project URLs, not nested subdomains. Branded subdomains require an owned domain and DNS control.
