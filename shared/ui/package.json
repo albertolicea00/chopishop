@@ -1,12 +1,13 @@
 {
   "name": "@chopi/shared",
-  "version": "1.0.0",
+  "version": "0.0.1",
   "private": true,
   "type": "module",
   "exports": {
     "./*": "./src/*"
   },
   "dependencies": {
+    "@capacitor/core": "^9.2.0",
     "@supabase/ssr": "^0.6.1",
     "@supabase/supabase-js": "^2.49.1",
     "lucide-react": "^0.468.0",

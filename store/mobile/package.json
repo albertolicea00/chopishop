@@ -1,0 +1,28 @@
+{
+  "name": "@chopi/store-mobile",
+  "version": "0.0.1",
+  "private": true,
+  "scripts": {
+    "cap:assets": "capacitor-assets generate --assetPath assets --iconBackgroundColor #135238 --iconBackgroundColorDark #135238 --splashBackgroundColor #135238 --splashBackgroundColorDark #135238",
+    "cap:sync": "cap sync",
+    "cap:add:android": "cap add android",
+    "cap:add:ios": "cap add ios",
+    "cap:open:android": "cap open android",
+    "cap:open:ios": "cap open ios",
+    "cap:build:android": "cap build android",
+    "cap:build:ios": "cap build ios"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/app": "^9.0.2",
+    "@capacitor/cli": "^9.2.0",
+    "@capacitor/core": "^9.2.0",
+    "@capacitor/ios": "^9.2.0",
+    "@capacitor/share": "^9.0.2",
+    "@capacitor/status-bar": "^9.0.2",
+    "dotenv": "^16.4.7"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^4.0.0"
+  }
+}

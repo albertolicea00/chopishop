@@ -2,6 +2,9 @@
 
 ## Guides
 
+- [Store app docs](../store/docs/README.md): buyer marketplace, public storefront, and mobile wrapper.
+- [Seller app docs](../admin/docs/README.md): seller inventory and store-management workspace.
+- [Control app docs](../control/docs/README.md): Chopi shop operations and moderation.
 - [Contributing](../CONTRIBUTING.md): prerequisites, local setup, environment configuration, and contribution workflow.
 - [Architecture](architecture.md): monorepo boundaries, runtime flow, and hosting.
 - [Database](database.md): schema, access policies, triggers, Storage, and migrations.

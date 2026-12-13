@@ -3,6 +3,9 @@
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
+import { Share2 } from "lucide-react";
+import { Capacitor } from "@capacitor/core";
+import { Share as NativeShare } from "@capacitor/share";
 import Topbar from "@chopi/shared/components/topbar";
 import BottomNav from "@chopi/shared/components/bottom-nav";
 import ReportButton from "@chopi/shared/components/report-button";
@@ -22,6 +25,7 @@ export default function Detail() {
   const [favorite, setFavorite] = useState(false);
   const [following, setFollowing] = useState(false);
   const [error, setError] = useState("");
+  const [shareMessage, setShareMessage] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -92,6 +96,22 @@ export default function Detail() {
     void createClient().rpc("increment_whatsapp_click", { listing_uuid: id });
   }
 
+  async function shareListing() {
+    if (!product) return;
+    const url = `${window.location.origin}/p/${id}`;
+    const text = `${product.title} · ${money(product.price, product.currency)}`;
+    try {
+      if (Capacitor.isNativePlatform()) await NativeShare.share({ title: product.title, text, url, dialogTitle: "Compartir publicación" });
+      else if (navigator.share) await navigator.share({ title: product.title, text, url });
+      else {
+        await navigator.clipboard.writeText(url);
+        setShareMessage("Enlace copiado.");
+      }
+    } catch {
+      setShareMessage("No se pudo compartir este anuncio.");
+    }
+  }
+
   if (!product) {
     return <><Topbar /><main className="shell marketEmpty">{error ? <><h1>Anuncio no disponible</h1><p>{error}</p><Link href="/">Volver a ofertas</Link></> : <p>Cargando anuncio…</p>}</main><BottomNav /></>;
   }
@@ -132,6 +152,8 @@ export default function Detail() {
           </article>
           <p className="muted">{product.views} vistas · {product.favorites} guardados</p>
           <button className="chip" onClick={() => void toggleSaved()}>{favorite ? "♥ Guardado" : "♡ Guardar anuncio"}</button>
+          <button className="chip" onClick={() => void shareListing()}><Share2 size={16} /> Compartir</button>
+          {shareMessage && <p className="muted" role="status">{shareMessage}</p>}
           {error && <p className="formError" role="alert">{error}</p>}
           <ReportButton targetId={id} targetType="listing" />
         </section>

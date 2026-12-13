@@ -1,11 +1,18 @@
 {
   "name": "chopi-web",
+  "version": "0.0.1",
   "private": true,
-  "workspaces": ["store/web", "admin/web", "control/web", "shared/ui"],
+  "workspaces": ["store/web", "store/mobile", "admin/web", "control/web", "shared/ui"],
   "scripts": {
     "dev:store": "npm run dev --workspace @chopi/store",
     "dev:admin": "npm run dev --workspace @chopi/admin",
     "dev:control": "npm run dev --workspace @chopi/control",
+    "mobile:sync": "npm run cap:sync --workspace @chopi/store-mobile",
+    "mobile:assets": "npm run cap:assets --workspace @chopi/store-mobile",
+    "mobile:android": "npm run cap:open:android --workspace @chopi/store-mobile",
+    "mobile:ios": "npm run cap:open:ios --workspace @chopi/store-mobile",
+    "mobile:build:android": "npm run cap:build:android --workspace @chopi/store-mobile",
+    "mobile:build:ios": "npm run cap:build:ios --workspace @chopi/store-mobile",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "build": "npm run build --workspaces --if-present"
   }

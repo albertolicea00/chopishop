@@ -4,8 +4,9 @@ Thank you for helping improve Chopi. This guide covers the local setup and the c
 
 ## Prerequisites
 
-- Node.js 20 or newer and npm.
+- Node.js 20 or newer and npm for web development; Node.js 24 or newer for Capacitor 9 mobile work.
 - Git.
+- Android Studio and an Android SDK for Android builds; macOS with Xcode 27 or newer for iOS builds.
 - Supabase CLI only when working with database migrations or the local Supabase stack.
 
 ## Set up the web apps

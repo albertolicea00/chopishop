@@ -57,7 +57,7 @@ See [Deployment guide](./docs/deployment.md) for the release process and environ
 
 ## 📲 Progressive Web App
 
-The storefront manifest, install icon, service worker and offline page live in `store/web/public/`. The worker caches the static shell and brand assets, then falls back to an offline page when navigation cannot reach the network. Listings and account state are fetched from Supabase and are not available offline. Native wrappers are planned under `store/mobile/` and will reuse the storefront.
+The storefront manifest, install icon, service worker and offline page live in `store/web/public/`. The worker caches the static shell and brand assets, then falls back to an offline page when navigation cannot reach the network. Listings and account state are fetched from Supabase and are not available offline. A Capacitor Android/iOS shell lives in `store/mobile/`; see [mobile wrapper notes](./store/docs/mobile.md) before building or submitting it.
 
 On mobile, use the browser's **Install app** or **Add to Home Screen** action. A service worker cache is not a replacement for server-backed offline data synchronization.
 

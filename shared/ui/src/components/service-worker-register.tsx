@@ -1,1 +1,13 @@
-"use client";import {useEffect} from "react";export default function ServiceWorkerRegister(){useEffect(()=>{if("serviceWorker" in navigator)void navigator.serviceWorker.register("/sw.js").catch(()=>undefined)},[]);return null}
+"use client";
+
+import { useEffect } from "react";
+import { Capacitor } from "@capacitor/core";
+
+export default function ServiceWorkerRegister() {
+  useEffect(() => {
+    if (Capacitor.isNativePlatform() || !("serviceWorker" in navigator)) return;
+    void navigator.serviceWorker.register("/sw.js").catch(() => undefined);
+  }, []);
+
+  return null;
+}

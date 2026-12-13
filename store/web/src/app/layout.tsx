@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import ServiceWorkerRegister from "@chopi/shared/components/service-worker-register";
 import SiteFooter from "@chopi/shared/components/site-footer";
+import NativeAppBridge from "@/components/native-app-bridge";
 import "@chopi/shared/globals.css";
 
 export const metadata: Metadata = {
@@ -12,5 +13,5 @@ export const metadata: Metadata = {
 export const viewport: Viewport = { themeColor: "#135238" };
 
 export default function StoreLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return <html lang="es"><body><ServiceWorkerRegister />{children}<SiteFooter /></body></html>;
+  return <html lang="es"><body><ServiceWorkerRegister /><NativeAppBridge />{children}<SiteFooter /></body></html>;
 }
