@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import Topbar from "@/components/topbar";
 import BottomNav from "@/components/bottom-nav";
 import { createClient } from "@/lib/supabase/client";
@@ -16,7 +17,29 @@ type Report = {
 type Seller = { id: string; username: string; display_name: string; is_verified: boolean };
 type Category = { id: number; slug: string; name: string; icon: string | null; sort_order: number };
 type CategoryDraft = { id?: number; slug: string; name: string; icon: string; sort_order: number };
+type SeededListingMedia = { id: string; images: { thumb_url?: unknown; full_url?: unknown }[] | null };
 const emptyCategory: CategoryDraft = { slug: "", name: "", icon: "📦", sort_order: 0 };
+
+function getSeededMediaPaths(listings: SeededListingMedia[]) {
+  const storageUrl = new URL(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/chopi-media/`);
+  const paths = new Set<string>();
+  for (const listing of listings) {
+    for (const image of listing.images ?? []) {
+      for (const value of [image.thumb_url, image.full_url]) {
+        if (typeof value !== "string") continue;
+        try {
+          const imageUrl = new URL(value);
+          if (imageUrl.origin !== storageUrl.origin || !imageUrl.pathname.startsWith(storageUrl.pathname)) continue;
+          const path = decodeURIComponent(imageUrl.pathname.slice(storageUrl.pathname.length));
+          if (path.split("/")[1] === listing.id) paths.add(path);
+        } catch {
+          // Ignore external or malformed image URLs; only app-owned listing media is removed.
+        }
+      }
+    }
+  }
+  return [...paths];
+}
 
 export default function Admin() {
   const [reports, setReports] = useState<Report[]>([]);
@@ -24,27 +47,95 @@ export default function Admin() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [category, setCategory] = useState<CategoryDraft>(emptyCategory);
   const [listingCount, setListingCount] = useState(0);
+  const [seededListingCount, setSeededListingCount] = useState(0);
+  const [importedSellerCount, setImportedSellerCount] = useState(0);
+  const [purgingSeeded, setPurgingSeeded] = useState(false);
+  const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
-    const supabase = createClient();
-    const [reportResult, sellerResult, listingResult, categoryResult] = await Promise.all([
-      supabase.from("reports").select("id,target_type,target_id,reason,status,created_at").eq("status", "pending").order("created_at", { ascending: false }),
-      supabase.from("profiles").select("id,username,display_name,is_verified").eq("role", "user").order("created_at", { ascending: false }).limit(50),
-      supabase.from("listings").select("id", { count: "exact", head: true }).eq("status", "active"),
-      supabase.from("categories").select("id,slug,name,icon,sort_order").order("sort_order"),
-    ]);
-    if (reportResult.error) setError(reportResult.error.message);
-    if (categoryResult.error) setError(categoryResult.error.message);
-    setReports(reportResult.data ?? []);
-    setSellers(sellerResult.data ?? []);
-    setCategories(categoryResult.data ?? []);
-    setListingCount(listingResult.count ?? 0);
-    setLoading(false);
+    setLoading(true);
+    setError("");
+    try {
+      const supabase = createClient();
+      const [reportResult, sellerResult, listingResult, seededListingResult, importedSellerResult, categoryResult] = await Promise.all([
+        supabase.from("reports").select("id,target_type,target_id,reason,status,created_at").eq("status", "pending").order("created_at", { ascending: false }),
+        supabase.from("profiles").select("id,username,display_name,is_verified").eq("role", "user").order("created_at", { ascending: false }).limit(50),
+        supabase.from("listings").select("id", { count: "exact", head: true }).eq("status", "active"),
+        supabase.from("listings").select("id", { count: "exact", head: true }).eq("is_seeded", true),
+        supabase.from("imported_sellers").select("id", { count: "exact", head: true }),
+        supabase.from("categories").select("id,slug,name,icon,sort_order").order("sort_order"),
+      ]);
+      const requestError = reportResult.error || sellerResult.error || listingResult.error || seededListingResult.error || importedSellerResult.error || categoryResult.error;
+      if (requestError) setError("No pudimos cargar todos los datos de moderación. Inténtalo otra vez.");
+      setReports(reportResult.data ?? []);
+      setSellers(sellerResult.data ?? []);
+      setCategories(categoryResult.data ?? []);
+      setListingCount(listingResult.count ?? 0);
+      setSeededListingCount(seededListingResult.count ?? 0);
+      setImportedSellerCount(importedSellerResult.count ?? 0);
+    } catch {
+      setError("No pudimos cargar las herramientas de moderación. Comprueba tu conexión e inténtalo otra vez.");
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
   useEffect(() => { void load(); }, [load]);
+
+  async function removeSeededContent() {
+    if ((!seededListingCount && !importedSellerCount) || purgingSeeded) return;
+    const confirmed = window.confirm(`Vas a eliminar ${seededListingCount} publicaciones temporales y ${importedSellerCount} perfiles importados. Las publicaciones de vendedores reales no se tocarán. ¿Continuar?`);
+    if (!confirmed) return;
+
+    setPurgingSeeded(true);
+    setError("");
+    setNotice("");
+    const supabase = createClient();
+    try {
+      const rows: SeededListingMedia[] = [];
+      for (let offset = 0; ; offset += 500) {
+        const { data, error: listingReadError } = await supabase.from("listings")
+          .select("id,images").eq("is_seeded", true).order("id").range(offset, offset + 499);
+        if (listingReadError) throw listingReadError;
+        const batch = (data ?? []) as unknown as SeededListingMedia[];
+        rows.push(...batch);
+        if (batch.length < 500) break;
+      }
+      const sellerIds: string[] = [];
+      for (let offset = 0; ; offset += 500) {
+        const { data, error: sellerReadError } = await supabase.from("imported_sellers")
+          .select("id").order("id").range(offset, offset + 499);
+        if (sellerReadError) throw sellerReadError;
+        const batch = data ?? [];
+        sellerIds.push(...batch.map(seller => seller.id));
+        if (batch.length < 500) break;
+      }
+
+      const mediaPaths = getSeededMediaPaths(rows);
+      for (let offset = 0; offset < mediaPaths.length; offset += 100) {
+        const { error: mediaError } = await supabase.storage.from("chopi-media").remove(mediaPaths.slice(offset, offset + 100));
+        if (mediaError) throw mediaError;
+      }
+
+      const listingIds = rows.map(listing => listing.id);
+      for (let offset = 0; offset < listingIds.length; offset += 500) {
+        const { error: listingDeleteError } = await supabase.from("listings").delete().in("id", listingIds.slice(offset, offset + 500));
+        if (listingDeleteError) throw listingDeleteError;
+      }
+      for (let offset = 0; offset < sellerIds.length; offset += 500) {
+        const { error: sellerDeleteError } = await supabase.from("imported_sellers").delete().in("id", sellerIds.slice(offset, offset + 500));
+        if (sellerDeleteError) throw sellerDeleteError;
+      }
+      setNotice("Se retiraron las publicaciones temporales y sus perfiles importados.");
+      await load();
+    } catch {
+      setError("No se pudo completar la limpieza. Comprueba el estado de los anuncios y vuelve a intentarlo.");
+    } finally {
+      setPurgingSeeded(false);
+    }
+  }
 
   async function resolve(report: Report, status: "resolved" | "dismissed") {
     const { error: updateError } = await createClient().from("reports").update({ status }).eq("id", report.id);
@@ -82,16 +173,18 @@ export default function Admin() {
     <>
       <Topbar />
       <main className="shell dashboard" style={{ paddingBottom: 90 }}>
-        <span className="eyebrow">CHOPI · MODERACIÓN</span>
-        <h1>Centro de moderación</h1>
+        <div className="row spread"><div><span className="eyebrow">CHOPI · MODERACIÓN</span><h1>Centro de moderación</h1></div><Link className="lime" href="/admin/importar">Importar publicaciones</Link></div>
         <p className="muted">Acciones protegidas por autenticación, rol y políticas de Supabase.</p>
         {error && <p className="formError" role="alert">{error}</p>}
+        {notice && <p role="status">{notice}</p>}
         {loading ? <p>Cargando herramientas de administración…</p> : <>
           <div className="kpis">
             <article className="card pad"><span className="muted">Reportes pendientes</span><b>{reports.length}</b></article>
             <article className="card pad"><span className="muted">Vendedores verificados</span><b>{sellers.filter(seller => seller.is_verified).length}</b></article>
             <article className="card pad"><span className="muted">Anuncios activos</span><b>{listingCount}</b></article>
+            <article className="card pad"><span className="muted">Anuncios de arranque</span><b>{seededListingCount}</b><small>marcados para limpieza futura</small></article>
           </div>
+          {(seededListingCount > 0 || importedSellerCount > 0) && <section className="section card pad"><h2>Contenido temporal</h2><p>Hay {seededListingCount} publicaciones de arranque y {importedSellerCount} perfiles importados. Retíralos cuando se alcance el objetivo de usuarios activos.</p><button className="chip" disabled={purgingSeeded} onClick={() => void removeSeededContent()}>{purgingSeeded ? "Retirando publicaciones…" : "Retirar contenido temporal"}</button></section>}
           <h2>Cola de reportes</h2>
           {reports.length ? reports.map(report => (
             <article className="card pad row spread reportRow" key={report.id}>

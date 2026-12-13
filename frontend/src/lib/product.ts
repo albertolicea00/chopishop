@@ -8,6 +8,8 @@ export type Product = {
   province: string;
   seller: string;
   sellerId?: string;
+  sellerSlug?: string;
+  isSeeded?: boolean;
   sellerAvatar?: string;
   sellerDisplayName?: string;
   sellerRating?: number;

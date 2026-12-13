@@ -47,7 +47,7 @@ chopishop/
 
 ## Data flow
 
-The feed and seller views read listings, profiles, categories, follows, favorites, reviews, and metrics from Supabase. Email/password and Google OAuth sessions use Supabase Auth. Seller writes go through the browser Supabase client and are constrained by RLS. Listing and profile images are compressed in the browser and uploaded to the caller's Storage folder. Views and contact events use database RPCs to update counters and private seller activity events.
+The feed and seller views read listings, profiles, imported display-only sellers, categories, follows, favorites, reviews, and metrics from Supabase. Email/password and Google OAuth sessions use Supabase Auth. Seller writes go through the browser Supabase client and are constrained by RLS. Listing and profile images are compressed in the browser and uploaded to the caller's Storage folder. Views and contact events use database RPCs to update counters and private seller activity events. Seeded listings have no Auth owner and remain separately identifiable for later cleanup.
 
 ## Security boundaries
 

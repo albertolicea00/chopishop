@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase/client";
 import { getActiveListings } from "@/lib/listings";
 import type { Product } from "@/lib/product";
 import { money } from "@/lib/formatters";
+import { useDataSaver } from "@/hooks/use-data-saver";
 import Topbar from "@/components/topbar";
 import BottomNav from "@/components/bottom-nav";
 import { normalizeProvinceFilter, PROVINCES } from "@/lib/cuba-locations";
@@ -27,7 +28,7 @@ export default function Home() {
   const [followingOnly, setFollowingOnly] = useState(false);
   const [favorites, setFavorites] = useState<string[]>([]);
   const [following, setFollowing] = useState<string[]>([]);
-  const [low, setLow] = useState(false);
+  const low = useDataSaver();
   const [categoryOptions, setCategoryOptions] = useState<{ name: string; icon: string | null }[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [hasMore, setHasMore] = useState(true);
@@ -67,27 +68,32 @@ export default function Home() {
 
   useEffect(() => {
     void load();
-    setLow(localStorage.getItem("chopi_data_saver") === "true");
-    setProvince(normalizeProvinceFilter(localStorage.getItem("chopi_province")));
-    const onSaver = () => setLow(localStorage.getItem("chopi_data_saver") === "true");
+    try {
+      setProvince(normalizeProvinceFilter(localStorage.getItem("chopi_province")));
+    } catch {
+      setProvince("Toda Cuba");
+    }
     const onProvince = (event: Event) => setProvince(normalizeProvinceFilter((event as CustomEvent<unknown>).detail));
-    window.addEventListener("chopi-data-saver", onSaver);
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === "chopi_province") setProvince(normalizeProvinceFilter(event.newValue));
+    };
     window.addEventListener("chopi-province", onProvince);
+    window.addEventListener("storage", onStorage);
     const params = new URLSearchParams(window.location.search);
     const initialQuery = params.get("q");
     const initialCategory = params.get("categoria");
     if (initialQuery) setQuery(initialQuery);
     if (initialCategory) setCategory(initialCategory);
     return () => {
-      window.removeEventListener("chopi-data-saver", onSaver);
       window.removeEventListener("chopi-province", onProvince);
+      window.removeEventListener("storage", onStorage);
     };
   }, [load]);
 
   function chooseProvince(value: string) {
     const nextProvince = normalizeProvinceFilter(value);
     setProvince(nextProvince);
-    localStorage.setItem("chopi_province", nextProvince);
+    try { localStorage.setItem("chopi_province", nextProvince); } catch { /* The current page still applies this choice. */ }
     window.dispatchEvent(new CustomEvent("chopi-province", { detail: nextProvince }));
   }
 
@@ -194,7 +200,7 @@ function ProductCard({ item, lowData, favorite, onFavorite }: { item: Product; l
     <div className="marketImage">{!lowData && item.photos?.[0] ? <img src={item.photos[0]} alt={item.title} loading="lazy" /> : !lowData ? <span className="marketEmoji">{item.icon}</span> : <span className="dataSaverLabel">Ahorro de datos</span>}
       <span className="imageCondition">{item.condition}</span></div>
     <div className="marketCardBody"><div className="marketPrice">{money(item.price, item.currency)}</div><h3>{item.title}</h3>
-      <p className="marketSeller">{item.sellerAvatar && <img className="sellerAvatar" src={item.sellerAvatar} alt="" loading="lazy" />}@{item.seller} {item.isVerified && <span aria-label="Vendedor verificado">✓</span>}</p>
+      <p className="marketSeller">{!lowData && item.sellerAvatar && <img className="sellerAvatar" src={item.sellerAvatar} alt="" loading="lazy" />}@{item.seller} {item.isVerified && <span aria-label="Vendedor verificado">✓</span>} {item.isSeeded && <span className="tag">Importado</span>}</p>
       <p className="marketLocation">{item.location}, {item.province}</p></div>
   </Link><button className={`favoriteButton ${favorite ? "isFavorite" : ""}`} aria-label={favorite ? "Quitar de favoritos" : "Guardar en favoritos"} onClick={onFavorite}>{favorite ? "♥" : "♡"}</button></article>;
 }

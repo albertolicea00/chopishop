@@ -5,6 +5,7 @@
 - `/`: Supabase-backed discovery feed with search, category, province, currency, condition, followed-seller, and delivery filters.
 - `/p/[id]`: listing detail, image gallery, seller storefront link, favorites, follow action, and WhatsApp/phone/Telegram contact.
 - `/@[username]`: public seller storefront with active and sold listings, catalog search, grid/list choice, follow action, and reviews.
+- `/tiendas/[slug]`: display-only storefront for seeded listings, without a synthetic Auth account.
 - `/login` and `/registro`: Supabase Auth email/password and Google OAuth flows with confirmation-email resend. Google OAuth requires enabling the Google provider in Supabase with credentials from Google Cloud.
 - `/recuperar-contrasena` and `/restablecer-contrasena`: email recovery and authenticated password update through the PKCE callback.
 - `/favoritos`: authenticated user's saved listings.
@@ -13,6 +14,7 @@
 - `/dashboard/listings/new`: WebP image compression, Storage upload, and listing creation.
 - `/dashboard/settings`: public store profile, avatar/cover uploads, and contact settings.
 - `/admin`: report moderation, seller verification, and category management. Report actions are available on listings and profiles. Middleware is a convenience gate; RLS remains authoritative.
+- `/admin/importar`: idempotent JSON import of temporary listings and display-only seller profiles; each item requires a stable source reference.
 
 ## UI and accessibility
 
@@ -20,7 +22,7 @@ Keep Spanish for visible copy and English for source identifiers and comments. T
 
 ## Low-data and offline behavior
 
-The feed reads category and province choices independently from inventory and paginates listings in batches of 24. Feed cards use thumbnail URLs and lazy-loaded images. The data-saver preference can hide marketplace images. Browser compression creates 400px WebP thumbnails and 1080px WebP detail images before upload.
+The feed reads category and province choices independently from inventory and paginates listings in batches of 24. Listing images use thumbnail URLs and lazy loading. The global data-saver preference hides listing and seller media across the feed, detail, favorites, storefront, and inventory views. Browser compression creates 400px WebP thumbnails and 1080px WebP detail images before upload.
 
 The service worker caches the static application shell and versioned Next.js scripts/styles/fonts only. It must never cache authenticated pages, RSC payloads, API responses, or user-specific media. Navigation is network-first and falls back to the static offline page; only the public home shell is available offline.
 

@@ -13,9 +13,9 @@
 
 ## ⚠️ Current status and production readiness
 
-Chopi is an active marketplace prototype. The web experience includes a mobile-first discovery feed, storefronts, listing creation and seller/admin dashboards. Current account, listing and moderation interactions use browser-local mock data. These interactions are useful for UI review, but they are **not shared between devices and do not provide production authentication or authorization**.
+Chopi is a working marketplace prototype backed by Supabase Auth, PostgreSQL, Row Level Security, and Storage. The web app supports discovery, seller storefronts, listing management, favorites, follows, reviews, and moderation. Browser-local mock data remains only as an isolated fixture for UI experiments; production routes use Supabase.
 
-The Supabase project and initial schema are provisioned. Before relying on this as a live marketplace, connect the UI to Supabase Auth, Storage and database queries, enforce all roles with server-side checks and RLS, and replace local demo state with persistent repositories. Do not use the mock login or browser-side admin screen to protect real data.
+The project still needs operational hardening before it should be treated as a full production marketplace. Apply the pending migrations, verify the production Auth providers and redirect URLs, and add abuse controls and monitoring for public listing and contact metrics. Payments are arranged directly between buyers and sellers; Chopi does not process them.
 
 ---
 
@@ -29,15 +29,18 @@ The interface is designed for constrained mobile connections: compact cards, com
 
 | Area | Current experience |
 | --- | --- |
-| Discovery feed | Search, province, category, currency, condition, following and delivery filters |
+| Discovery feed | Search, province, category, currency, condition, followed sellers and delivery filters |
 | Listing details | Seller profile, price, condition, delivery, WebP gallery and direct WhatsApp/phone/Telegram links |
-| Storefronts | Active and sold listings, in-store search, grid/list view, local follows and reviews |
+| Storefronts | Active and sold listings, in-store search, grid/list view, follows and reviews; seeded sellers have separate display-only profiles |
 | Seller tools | KPI dashboard, inventory status, price/stock editing, bump cooldown, listing composer and store settings |
 | Image handling | Client-side WebP thumbnail and full-size variants with previews |
-| Moderation UI | Local demo report queue, listing pause action and verification controls |
+| Moderation | Supabase-backed report queue, listing pause action, seller verification and category management with RLS |
+| Launch content | Admin JSON importer for temporary listings with display-only seller profiles and stable source references |
 | PWA | Install manifest, SVG icon, service worker and offline fallback page |
 | Localization | Spanish product copy and Cuba's 16 provinces with municipality choices |
-| Backend foundation | Supabase PostgreSQL schema, RLS policies, triggers, Storage bucket and starter categories |
+| Backend | Supabase PostgreSQL schema, RLS policies, triggers, Storage bucket and starter categories |
+
+Temporary launch content uses `listings.is_seeded` and display-only rows in `imported_sellers`. It does not create Auth users; see [seeded listing workflow](./docs/seeded-listings.md) for import and cleanup guidance.
 
 ## 🧰 Technology
 
@@ -54,7 +57,7 @@ See [Deployment guide](./docs/deployment.md) for the release process and environ
 
 ## 📲 Progressive Web App
 
-The manifest, install icon, service worker and offline page live in `frontend/public/`. The worker caches the app shell and brand assets on first visit and falls back to an offline page when navigation cannot reach the network. Product data and demo user state remain local to the current browser.
+The manifest, install icon, service worker and offline page live in `frontend/public/`. The worker caches the static shell and brand assets, then falls back to an offline page when navigation cannot reach the network. Listings and account state are fetched from Supabase and are not available offline.
 
 On mobile, use the browser's **Install app** or **Add to Home Screen** action. A service worker cache is not a replacement for server-backed offline data synchronization.
 
@@ -68,6 +71,7 @@ On mobile, use the browser's **Install app** or **Add to Home Screen** action. A
 | [`docs/database.md`](./docs/database.md) | Tables, RLS, triggers, Storage and migrations |
 | [`docs/frontend.md`](./docs/frontend.md) | Routes, UI conventions and local development |
 | [`docs/mock-data.md`](./docs/mock-data.md) | Demo local-storage keys and production replacement boundary |
+| [`docs/seeded-listings.md`](./docs/seeded-listings.md) | Temporary launch content import and cleanup workflow |
 | [`docs/deployment.md`](./docs/deployment.md) | Vercel and Supabase deployment setup |
 | [`docs/README.md`](./docs/README.md) | Documentation index |
 
