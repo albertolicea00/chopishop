@@ -21,4 +21,11 @@ export const CUBA_LOCATIONS = {
 export type Province = keyof typeof CUBA_LOCATIONS;
 export type Municipality = (typeof CUBA_LOCATIONS)[Province][number];
 export const PROVINCES = Object.keys(CUBA_LOCATIONS) as Province[];
+export type ProvinceFilter = Province | "Toda Cuba";
+
+export function normalizeProvinceFilter(value: unknown): ProvinceFilter {
+  return value === "Toda Cuba" || (typeof value === "string" && PROVINCES.includes(value as Province))
+    ? value as ProvinceFilter
+    : "Toda Cuba";
+}
 

@@ -9,7 +9,7 @@ import type { Product } from "@/lib/product";
 import { money } from "@/lib/formatters";
 import Topbar from "@/components/topbar";
 import BottomNav from "@/components/bottom-nav";
-import { PROVINCES } from "@/lib/cuba-locations";
+import { normalizeProvinceFilter, PROVINCES } from "@/lib/cuba-locations";
 
 const categoryIcons: Record<string, string> = {
   "Teléfonos y Tablets": "📱", Computación: "💻", Electrodomésticos: "🧊", "Vehículos y Piezas": "🚲",
@@ -68,9 +68,9 @@ export default function Home() {
   useEffect(() => {
     void load();
     setLow(localStorage.getItem("chopi_data_saver") === "true");
-    setProvince(localStorage.getItem("chopi_province") || "Toda Cuba");
+    setProvince(normalizeProvinceFilter(localStorage.getItem("chopi_province")));
     const onSaver = () => setLow(localStorage.getItem("chopi_data_saver") === "true");
-    const onProvince = (event: Event) => setProvince((event as CustomEvent<string>).detail);
+    const onProvince = (event: Event) => setProvince(normalizeProvinceFilter((event as CustomEvent<unknown>).detail));
     window.addEventListener("chopi-data-saver", onSaver);
     window.addEventListener("chopi-province", onProvince);
     const params = new URLSearchParams(window.location.search);
@@ -85,9 +85,10 @@ export default function Home() {
   }, [load]);
 
   function chooseProvince(value: string) {
-    setProvince(value);
-    localStorage.setItem("chopi_province", value);
-    window.dispatchEvent(new CustomEvent("chopi-province", { detail: value }));
+    const nextProvince = normalizeProvinceFilter(value);
+    setProvince(nextProvince);
+    localStorage.setItem("chopi_province", nextProvince);
+    window.dispatchEvent(new CustomEvent("chopi-province", { detail: nextProvince }));
   }
 
   const categories = ["Todas", ...categoryOptions.map(item => item.name)];
@@ -95,7 +96,7 @@ export default function Home() {
     (item.title + item.seller + item.category + item.location + item.province).toLowerCase().includes(query.toLowerCase()) &&
     (province === "Toda Cuba" || item.province === province) && (category === "Todas" || item.category === category) &&
     (currency === "Todas" || item.currency === currency) && (condition === "Todas" || item.condition === condition) &&
-    (!delivery || item.delivery) && (!followingOnly || following.includes(item.seller)),
+    (!delivery || item.delivery) && (!followingOnly || Boolean(item.sellerId && following.includes(item.sellerId))),
   ), [products, query, province, category, currency, condition, delivery, followingOnly, following]);
 
   const popular = useMemo(() => [...filtered].sort((a, b) => (b.favorites + b.views * 0.1) - (a.favorites + a.views * 0.1)).slice(0, 4), [filtered]);
