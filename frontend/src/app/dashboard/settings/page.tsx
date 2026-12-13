@@ -40,20 +40,31 @@ export default function Settings() {
   const [message, setMessage] = useState("");
 
   useEffect(() => {
+    let active = true;
     async function load() {
-      const supabase = createClient();
-      const { data: { user } } = await supabase.auth.getUser();
-      if (user) {
-        const { data } = await supabase
+      try {
+        const supabase = createClient();
+        const { data: { user }, error: authError } = await supabase.auth.getUser();
+        if (authError) throw authError;
+        if (!user) {
+          if (active) setMessage("Inicia sesión para editar tu tienda.");
+          return;
+        }
+        const { data, error: profileError } = await supabase
           .from("profiles")
           .select("display_name,username,bio,province,municipality,whatsapp,telegram,phone,avatar_url,cover_url")
           .eq("id", user.id)
           .maybeSingle();
-        if (data) setForm({ ...defaults, ...data });
+        if (profileError) throw profileError;
+        if (active && data) setForm({ ...defaults, ...data });
+      } catch {
+        if (active) setMessage("No pudimos cargar tu perfil. Comprueba tu conexión e inténtalo otra vez.");
+      } finally {
+        if (active) setLoading(false);
       }
-      setLoading(false);
     }
     void load();
+    return () => { active = false; };
   }, []);
 
   function updateField(key: keyof StoreForm, value: string) {
@@ -71,15 +82,21 @@ export default function Settings() {
     setSaving(true);
     setMessage("");
     const supabase = createClient();
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) {
-      setMessage("Inicia sesión para editar tu tienda.");
+    try {
+      const { data: { user }, error: authError } = await supabase.auth.getUser();
+      if (authError) throw authError;
+      if (!user) {
+        setMessage("Inicia sesión para editar tu tienda.");
+        return;
+      }
+      const { error } = await supabase.from("profiles").update(form).eq("id", user.id);
+      if (error) throw error;
+      setMessage("Cambios guardados.");
+    } catch {
+      setMessage("No pudimos guardar los cambios. Revisa el usuario y vuelve a intentarlo.");
+    } finally {
       setSaving(false);
-      return;
     }
-    const { error } = await supabase.from("profiles").update(form).eq("id", user.id);
-    setMessage(error ? error.message : "Cambios guardados.");
-    setSaving(false);
   }
 
   return (

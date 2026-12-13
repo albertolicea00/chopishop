@@ -46,24 +46,31 @@ export default function Dashboard() {
   const [error, setError] = useState("");
 
   const load = useCallback(async () => {
-    const supabase = createClient();
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) { setLoading(false); return; }
+    setError("");
+    try {
+      const supabase = createClient();
+      const { data: { user }, error: authError } = await supabase.auth.getUser();
+      if (authError) throw authError;
+      if (!user) return;
 
-    const start = new Date();
-    start.setHours(0, 0, 0, 0);
-    start.setDate(start.getDate() - 6);
-    const [profileResult, listings, eventResult] = await Promise.all([
-      supabase.from("profiles").select("display_name").eq("id", user.id).maybeSingle(),
-      getSellerListings(user.id),
-      supabase.from("listing_events").select("event_type,created_at").eq("seller_id", user.id).gte("created_at", start.toISOString()),
-    ]);
+      const start = new Date();
+      start.setHours(0, 0, 0, 0);
+      start.setDate(start.getDate() - 6);
+      const [profileResult, listings, eventResult] = await Promise.all([
+        supabase.from("profiles").select("display_name").eq("id", user.id).maybeSingle(),
+        getSellerListings(user.id),
+        supabase.from("listing_events").select("event_type,created_at").eq("seller_id", user.id).gte("created_at", start.toISOString()),
+      ]);
 
-    if (eventResult.error) setError("No pudimos cargar la actividad reciente.");
-    setDisplayName(profileResult.data?.display_name || "tu tienda");
-    setProducts(listings);
-    setActivity(createActivityDays((eventResult.data ?? []) as ActivityEvent[]));
-    setLoading(false);
+      if (profileResult.error || eventResult.error) setError("No pudimos cargar todas las métricas recientes.");
+      setDisplayName(profileResult.data?.display_name || "tu tienda");
+      setProducts(listings);
+      setActivity(createActivityDays((eventResult.data ?? []) as ActivityEvent[]));
+    } catch {
+      setError("No pudimos cargar el panel. Comprueba tu conexión e inténtalo otra vez.");
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
   useEffect(() => { void load(); }, [load]);
