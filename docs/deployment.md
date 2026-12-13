@@ -6,6 +6,17 @@ The Vercel project `chopishop` uses `frontend/` as its root directory. Productio
 
 Deploy from the project root after connecting the repository, or use the Vercel project deployment workflow. Verify the production deployment is ready and open the exact production URL before announcing success.
 
+### Planned host layout
+
+Keep one Next.js codebase and the current Vercel deployment for now. The intended host roles are:
+
+- `chopishop.vercel.app`: public marketplace for buyers.
+- `seller.chopishop.vercel.app`: public seller storefront entry point, resolved to a seller's page.
+- `admin.chopishop.vercel.app`: seller workspace for managing listings and shop details.
+- `control.chopishop.vercel.app`: Chopi shop operations and configuration; this is not a global platform super-admin.
+
+These hosts are a future routing plan only. Do not create separate apps, deploy extra projects, or change the current routes until that work is requested. The current free `vercel.app` project URL does not give Chopi DNS control over nested names such as `seller.chopishop.vercel.app`; Vercel-generated free URLs are assigned per project. For now, keep the experiences on paths in the existing app. Exact subdomains require a domain Chopi controls, after which they can be attached to the existing Vercel project and routed to the right experience. See Vercel's [domain setup guide](https://vercel.com/docs/domains/working-with-domains/add-a-domain) and [domain overview](https://vercel.com/docs/domains/working-with-domains).
+
 ## Supabase
 
 The hosted project is `chopishop` (`kdgwdqkkssltekrrtwhp`). Apply versioned migrations with `supabase db push --remote --yes` after reviewing the dry run. The production database is at migration `202612090008`; use the Supabase Management API query endpoint only when the database pooler is unavailable, then record and verify the matching migration version. Never target `Link X Link`.
