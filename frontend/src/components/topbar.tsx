@@ -1,14 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Heart, Search, Store, UserRound } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-import { PROVINCES } from "@/lib/cuba-locations";
+import { normalizeProvinceFilter, PROVINCES } from "@/lib/cuba-locations";
 
 const quickCategories = ["Teléfonos y Tablets", "Computación", "Ropa y Calzado", "Hogar y Muebles", "Electrodomésticos", "Vehículos y Piezas"];
 
 export default function Topbar() {
+  const searchInput = useRef<HTMLInputElement>(null);
   const [saving, setSaving] = useState(false);
   const [signedIn, setSignedIn] = useState(false);
   const [province, setProvince] = useState("Toda Cuba");
@@ -16,21 +17,29 @@ export default function Topbar() {
   useEffect(() => {
     const supabase = createClient();
     setSaving(localStorage.getItem("chopi_data_saver") === "true");
-    setProvince(localStorage.getItem("chopi_province") || "Toda Cuba");
+    setProvince(normalizeProvinceFilter(localStorage.getItem("chopi_province")));
     supabase.auth.getUser().then(({ data }) => setSignedIn(Boolean(data.user)));
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => setSignedIn(Boolean(session?.user)));
-    const onProvince = (event: Event) => setProvince((event as CustomEvent<string>).detail);
+    const onProvince = (event: Event) => setProvince(normalizeProvinceFilter((event as CustomEvent<unknown>).detail));
+    const focusSearch = () => searchInput.current?.focus();
     window.addEventListener("chopi-province", onProvince);
+    window.addEventListener("chopi-focus-search", focusSearch);
+    if (sessionStorage.getItem("chopi_focus_search") === "true") {
+      sessionStorage.removeItem("chopi_focus_search");
+      requestAnimationFrame(focusSearch);
+    }
     return () => {
       subscription.unsubscribe();
       window.removeEventListener("chopi-province", onProvince);
+      window.removeEventListener("chopi-focus-search", focusSearch);
     };
   }, []);
 
   function chooseProvince(value: string) {
-    setProvince(value);
-    localStorage.setItem("chopi_province", value);
-    window.dispatchEvent(new CustomEvent("chopi-province", { detail: value }));
+    const nextProvince = normalizeProvinceFilter(value);
+    setProvince(nextProvince);
+    localStorage.setItem("chopi_province", nextProvince);
+    window.dispatchEvent(new CustomEvent("chopi-province", { detail: nextProvince }));
   }
 
   async function signOut() {
@@ -47,7 +56,7 @@ export default function Topbar() {
           <span className="brandWordmark">CHOPI<span>SHOP</span></span>
         </Link>
         <form action="/" className="searchForm" role="search">
-          <input className="search" name="q" placeholder="¿Qué estás buscando?" aria-label="Buscar anuncios" />
+          <input ref={searchInput} className="search" name="q" placeholder="¿Qué estás buscando?" aria-label="Buscar anuncios" />
           <button aria-label="Buscar"><Search size={19} strokeWidth={2.5} /></button>
         </form>
         <select aria-label="Provincia" className="chip province" value={province} onChange={event => chooseProvince(event.target.value)}>
