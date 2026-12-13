@@ -18,6 +18,7 @@ type Seller = { id: string; username: string; display_name: string; is_verified:
 type Category = { id: number; slug: string; name: string; icon: string | null; sort_order: number };
 type CategoryDraft = { id?: number; slug: string; name: string; icon: string; sort_order: number };
 type SeededListingMedia = { id: string; images: { thumb_url?: unknown; full_url?: unknown }[] | null };
+type ImportedSellerMedia = { id: string; avatar_url: string | null; cover_url: string | null };
 const emptyCategory: CategoryDraft = { slug: "", name: "", icon: "📦", sort_order: 0 };
 
 function getSeededMediaPaths(listings: SeededListingMedia[]) {
@@ -35,6 +36,24 @@ function getSeededMediaPaths(listings: SeededListingMedia[]) {
         } catch {
           // Ignore external or malformed image URLs; only app-owned listing media is removed.
         }
+      }
+    }
+  }
+  return [...paths];
+}
+
+function getImportedSellerMediaPaths(sellers: ImportedSellerMedia[]) {
+  const storageUrl = new URL(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/chopi-media/`);
+  const paths = new Set<string>();
+  for (const seller of sellers) {
+    for (const value of [seller.avatar_url, seller.cover_url]) {
+      if (!value) continue;
+      try {
+        const imageUrl = new URL(value);
+        if (imageUrl.origin !== storageUrl.origin || !imageUrl.pathname.startsWith(storageUrl.pathname)) continue;
+        paths.add(decodeURIComponent(imageUrl.pathname.slice(storageUrl.pathname.length)));
+      } catch {
+        // Ignore external or malformed image URLs.
       }
     }
   }
@@ -103,17 +122,17 @@ export default function Admin() {
         rows.push(...batch);
         if (batch.length < 500) break;
       }
-      const sellerIds: string[] = [];
+      const importedSellers: ImportedSellerMedia[] = [];
       for (let offset = 0; ; offset += 500) {
         const { data, error: sellerReadError } = await supabase.from("imported_sellers")
-          .select("id").order("id").range(offset, offset + 499);
+          .select("id,avatar_url,cover_url").order("id").range(offset, offset + 499);
         if (sellerReadError) throw sellerReadError;
         const batch = data ?? [];
-        sellerIds.push(...batch.map(seller => seller.id));
+        importedSellers.push(...batch);
         if (batch.length < 500) break;
       }
 
-      const mediaPaths = getSeededMediaPaths(rows);
+      const mediaPaths = [...new Set([...getSeededMediaPaths(rows), ...getImportedSellerMediaPaths(importedSellers)])];
       for (let offset = 0; offset < mediaPaths.length; offset += 100) {
         const { error: mediaError } = await supabase.storage.from("chopi-media").remove(mediaPaths.slice(offset, offset + 100));
         if (mediaError) throw mediaError;
@@ -124,6 +143,7 @@ export default function Admin() {
         const { error: listingDeleteError } = await supabase.from("listings").delete().in("id", listingIds.slice(offset, offset + 500));
         if (listingDeleteError) throw listingDeleteError;
       }
+      const sellerIds = importedSellers.map(seller => seller.id);
       for (let offset = 0; offset < sellerIds.length; offset += 500) {
         const { error: sellerDeleteError } = await supabase.from("imported_sellers").delete().in("id", sellerIds.slice(offset, offset + 500));
         if (sellerDeleteError) throw sellerDeleteError;

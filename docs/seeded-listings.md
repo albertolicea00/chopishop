@@ -22,7 +22,7 @@ The app marks imported listings and their display-only storefronts as imported. 
 
 ## Removal after launch goals
 
-When the agreed active-user milestone is reached, use **Admin → Retirar contenido temporal**. It removes matching listing media through the Storage API, then deletes the seeded listings and imported seller profiles. It keeps real seller listings and moderation reports intact.
+When the agreed active-user milestone is reached, use **Admin → Retirar contenido temporal**. It removes matching listing and imported seller media through the Storage API, then deletes the seeded listings and imported seller profiles. It keeps real seller listings and moderation reports intact.
 
 For manual cleanup, first remove any seeded image objects from the `chopi-media` bucket through the Storage API. Then remove the seeded database rows:
 
