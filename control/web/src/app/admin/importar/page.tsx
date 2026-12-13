@@ -26,7 +26,7 @@ const sellerSchema = z.object({
   cover_url: webUrl.optional(),
 }).superRefine((seller, context) => {
   if (seller.province && !Object.prototype.hasOwnProperty.call(CUBA_LOCATIONS, seller.province)) {
-    context.addIssue({ code: z.ZodIssueCode.custom, path: ["province"], message: "Provincia no reconocida." });
+    context.addIssue({ code: "custom", path: ["province"], message: "Provincia no reconocida." });
     return;
   }
   if (seller.municipality) {
@@ -34,7 +34,7 @@ const sellerSchema = z.object({
       ? CUBA_LOCATIONS[seller.province as keyof typeof CUBA_LOCATIONS]
       : undefined;
     if (!municipalities?.some(municipality => municipality === seller.municipality)) {
-      context.addIssue({ code: z.ZodIssueCode.custom, path: ["municipality"], message: "Indica un municipio de la provincia elegida." });
+      context.addIssue({ code: "custom", path: ["municipality"], message: "Indica un municipio de la provincia elegida." });
     }
   }
 });
@@ -228,7 +228,7 @@ export default function ImportListings() {
       <form className="card formCard" onSubmit={event => void importBatch(event)}>
         <label>Archivo JSON<input type="file" accept="application/json,.json" onChange={event => void loadFile(event)} /></label>
         <label>Publicaciones en formato JSON<textarea required rows={18} maxLength={2_000_000} value={json} onChange={event => setJson(event.target.value)} placeholder={template} /></label>
-        <small>Hasta 200 anuncios por lote. `source_ref` debe identificar de forma estable el anuncio original. Las imágenes aceptan URL HTTP o HTTPS.</small>
+        <small>Hasta 200 anuncios por lote. `source_ref` debe identificar de forma estable el anuncio original. Las imágenes deben usar URL HTTPS.</small>
         {error && <p className="formError" role="alert">{error}</p>}
         {message && <p role="status">{message}</p>}
         <button className="lime full" disabled={importing || !json.trim()}>{importing ? "Importando…" : "Importar lote"}</button>
