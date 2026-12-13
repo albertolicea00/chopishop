@@ -1,1 +1,225 @@
-"use client";import {FormEvent,useEffect,useMemo,useState} from "react";import {useParams,useRouter} from "next/navigation";import Link from "next/link";import Topbar from "@/components/topbar";import BottomNav from "@/components/bottom-nav";import ReportButton from "@/components/report-button";import {createClient} from "@/lib/supabase/client";import {getSellerListings} from "@/lib/listings";import type {Product} from "@/lib/product";import {money} from "@/lib/formatters";type Profile={id:string;username:string;avatar_url:string|null;cover_url:string|null;display_name:string;bio:string|null;province:string|null;municipality:string|null;followers_count:number;rating_avg:number;reviews_count:number;is_verified:boolean;created_at:string};type Review={id:string;rating:number;comment:string|null;created_at:string;reviewer:{username:string}};export default function Store(){const params=useParams<{username:string}>(),username=params.username.replace(/^@/,""),router=useRouter();const[profile,setProfile]=useState<Profile|null>(null),[products,setProducts]=useState<Product[]>([]),[reviews,setReviews]=useState<Review[]>([]),[following,setFollowing]=useState(false),[tab,setTab]=useState("Activos"),[query,setQuery]=useState(""),[view,setView]=useState("grid"),[loading,setLoading]=useState(true),[message,setMessage]=useState("");useEffect(()=>{let active=true;async function load(){setLoading(true);const supabase=createClient(),{data:store}=await supabase.from("profiles").select("id,username,display_name,bio,province,municipality,followers_count,rating_avg,reviews_count,is_verified,created_at,avatar_url,cover_url").eq("username",username).maybeSingle();if(!active)return;if(!store){setMessage("No encontramos esta tienda.");setLoading(false);return}setProfile(store);const[list,{data:{user}}]=await Promise.all([getSellerListings(store.id),supabase.auth.getUser()]);if(!active)return;setProducts(list);const{data:reviewRows}=await supabase.from("reviews").select("id,rating,comment,created_at,reviewer:profiles!reviews_reviewer_id_fkey(username)").eq("seller_id",store.id).order("created_at",{ascending:false});setReviews((reviewRows??[]) as unknown as Review[]);if(user){const{data:followRow}=await supabase.from("follows").select("follower_id").eq("follower_id",user.id).eq("following_id",store.id).maybeSingle();setFollowing(Boolean(followRow))}setLoading(false)}void load();return()=>{active=false}},[username]);const current=useMemo(()=>products.filter(item=>(tab==="Vendidos"?item.status==="sold":item.status==="active")&&item.title.toLowerCase().includes(query.toLowerCase())),[products,tab,query]);async function toggleFollow(){if(!profile)return;const supabase=createClient(),{data:{user}}=await supabase.auth.getUser();if(!user){router.push(`/login?next=${encodeURIComponent(`/@${username}`)}`);return}const result=following?await supabase.from("follows").delete().eq("follower_id",user.id).eq("following_id",profile.id):await supabase.from("follows").insert({follower_id:user.id,following_id:profile.id});if(!result.error)setFollowing(!following);else setMessage(result.error.message)}async function submitReview(event:FormEvent<HTMLFormElement>){event.preventDefault();if(!profile)return;const supabase=createClient(),{data:{user}}=await supabase.auth.getUser();if(!user){router.push(`/login?next=${encodeURIComponent(`/@${username}`)}`);return}const form=new FormData(event.currentTarget),{error}=await supabase.from("reviews").insert({seller_id:profile.id,reviewer_id:user.id,rating:Number(form.get("rating")),comment:String(form.get("comment"))});if(error){setMessage(error.message);return}setMessage("Gracias por compartir tu experiencia.");router.refresh()}return <><Topbar/><main className="shell storePage" style={{paddingBottom:90}}><Link href="/">← Feed</Link>{loading?<p>Cargando tienda…</p>:!profile?<div className="marketEmpty"><h1>Tienda no encontrada</h1><p>{message}</p></div>:<><section className="storeHero"><div className="cover">{profile.cover_url&&<img src={profile.cover_url} alt=""/>}</div><div className="storeInfo"><div className="avatar large">{profile.avatar_url?<img className="profileAvatar" src={profile.avatar_url} alt=""/>:"🐊"}</div><div><h1>{profile.display_name||`@${profile.username}`} {profile.is_verified&&<span aria-label="Vendedor verificado">✓</span>}</h1><p className="muted">@{profile.username} · {profile.municipality}, {profile.province}</p><p>{profile.bio}</p></div><button className="lime" onClick={()=>void toggleFollow()}>{following?"✓ Siguiendo":"＋ Seguir tienda"}</button><ReportButton targetId={profile.id} targetType="profile"/></div><div className="stats"><span><b>{profile.followers_count+(following?1:0)}</b> seguidores</span><span><b>{products.filter(item=>item.status==="active").length}</b> anuncios activos</span><span><b>{Number(profile.rating_avg).toFixed(1)} ★</b> {profile.reviews_count} reseñas</span></div></section><div className="row spread storeControls"><div className="row"><button className={`chip ${tab==="Activos"?"active":""}`} onClick={()=>setTab("Activos")}>Catálogo activo</button><button className={`chip ${tab==="Vendidos"?"active":""}`} onClick={()=>setTab("Vendidos")}>Vendidos</button><button className={`chip ${tab==="Reseñas"?"active":""}`} onClick={()=>setTab("Reseñas")}>Reseñas ({reviews.length})</button></div><div className="row"><input className="search" aria-label="Buscar en tienda" placeholder="Buscar en tienda" value={query} onChange={event=>setQuery(event.target.value)}/><button className="chip" onClick={()=>setView(view==="grid"?"list":"grid")}>{view==="grid"?"☷ Lista":"▦ Cuadrícula"}</button></div></div>{tab!=="Reseñas"?<div className={view==="grid"?"grid":"storeList"}>{current.map(item=><Link className="card storeProduct" href={`/p/${item.id}`} key={item.id} style={{color:"inherit",textDecoration:"none"}}><div className="photo">{item.photos?.[0]?<img className="productThumb" src={item.photos[0]} alt=""/>:item.icon}</div><div className="pad"><b>{item.title}</b><div className="price">{money(item.price,item.currency)}</div></div></Link>)}</div>:<><h2>Opiniones de la comunidad</h2>{reviews.map(review=><article className="card pad review" key={review.id}><b>{"⭐".repeat(review.rating)} · @{review.reviewer?.username||"comprador"}</b><p>{review.comment}</p><span className="muted">{new Date(review.created_at).toLocaleDateString("es-CU")}</span></article>)}<form className="card formCard" onSubmit={submitReview}><h3>Comparte tu experiencia</h3><label>Valoración<select name="rating"><option value="5">5 estrellas</option><option value="4">4 estrellas</option><option value="3">3 estrellas</option><option value="2">2 estrellas</option><option value="1">1 estrella</option></select></label><label>Tu reseña<textarea required name="comment" minLength={8} maxLength={1000}/></label><button className="lime">Publicar reseña</button>{message&&<p role="status">{message}</p>}</form></>}</>}</main><BottomNav/></>}
+"use client";
+
+import { FormEvent, useEffect, useMemo, useState } from "react";
+import { useParams, useRouter } from "next/navigation";
+import Link from "next/link";
+import Topbar from "@/components/topbar";
+import BottomNav from "@/components/bottom-nav";
+import ReportButton from "@/components/report-button";
+import { createClient } from "@/lib/supabase/client";
+import { getSellerListings } from "@/lib/listings";
+import type { Product } from "@/lib/product";
+import { money } from "@/lib/formatters";
+import { useDataSaver } from "@/hooks/use-data-saver";
+
+type Profile = {
+  id: string;
+  username: string;
+  avatar_url: string | null;
+  cover_url: string | null;
+  display_name: string;
+  bio: string | null;
+  province: string | null;
+  municipality: string | null;
+  followers_count: number;
+  rating_avg: number;
+  reviews_count: number;
+  is_verified: boolean;
+  created_at: string;
+};
+type Review = { id: string; rating: number; comment: string | null; created_at: string; reviewer: { username: string } };
+
+export default function Store() {
+  const params = useParams<{ username: string }>();
+  const username = params.username.replace(/^@/, "");
+  const router = useRouter();
+  const lowData = useDataSaver();
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [products, setProducts] = useState<Product[]>([]);
+  const [reviews, setReviews] = useState<Review[]>([]);
+  const [viewerId, setViewerId] = useState<string | null>(null);
+  const [following, setFollowing] = useState(false);
+  const [hasReviewed, setHasReviewed] = useState(false);
+  const [tab, setTab] = useState<"Activos" | "Vendidos" | "Reseñas">("Activos");
+  const [query, setQuery] = useState("");
+  const [view, setView] = useState<"grid" | "list">("grid");
+  const [loading, setLoading] = useState(true);
+  const [message, setMessage] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    async function load() {
+      setLoading(true);
+      setMessage("");
+      setViewerId(null);
+      setHasReviewed(false);
+      setFollowing(false);
+      try {
+        const supabase = createClient();
+        const { data: store, error: profileError } = await supabase.from("profiles")
+          .select("id,username,display_name,bio,province,municipality,followers_count,rating_avg,reviews_count,is_verified,created_at,avatar_url,cover_url")
+          .eq("username", username)
+          .maybeSingle();
+        if (profileError) throw profileError;
+        if (!active) return;
+        if (!store) {
+          setMessage("No encontramos esta tienda.");
+          return;
+        }
+        setProfile(store);
+
+        const [userResult, listings, reviewResult] = await Promise.all([
+          supabase.auth.getUser(),
+          getSellerListings(store.id),
+          supabase.from("reviews")
+            .select("id,rating,comment,created_at,reviewer:profiles!reviews_reviewer_id_fkey(username)")
+            .eq("seller_id", store.id)
+            .order("created_at", { ascending: false }),
+        ]);
+        if (!active) return;
+        if (reviewResult.error) throw reviewResult.error;
+        setProducts(listings);
+        setReviews((reviewResult.data ?? []) as unknown as Review[]);
+
+        const user = userResult.data.user;
+        setViewerId(user?.id ?? null);
+        if (user) {
+          const [{ data: followRow }, { data: priorReview }] = await Promise.all([
+            supabase.from("follows").select("follower_id").eq("follower_id", user.id).eq("following_id", store.id).maybeSingle(),
+            supabase.from("reviews").select("id").eq("seller_id", store.id).eq("reviewer_id", user.id).maybeSingle(),
+          ]);
+          if (!active) return;
+          setFollowing(Boolean(followRow));
+          setHasReviewed(user.id === store.id || Boolean(priorReview));
+        }
+      } catch {
+        if (active) setMessage("No pudimos cargar esta tienda. Comprueba tu conexión e inténtalo otra vez.");
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+    void load();
+    return () => { active = false; };
+  }, [username]);
+
+  const current = useMemo(() => products.filter(item =>
+    (tab === "Vendidos" ? item.status === "sold" : item.status === "active")
+      && item.title.toLowerCase().includes(query.trim().toLowerCase())), [products, tab, query]);
+
+  async function toggleFollow() {
+    if (!profile) return;
+    const supabase = createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) {
+      router.push(`/login?next=${encodeURIComponent(`/@${username}`)}`);
+      return;
+    }
+    const nextFollowing = !following;
+    const result = following
+      ? await supabase.from("follows").delete().eq("follower_id", user.id).eq("following_id", profile.id)
+      : await supabase.from("follows").insert({ follower_id: user.id, following_id: profile.id });
+    if (result.error) {
+      setMessage("No se pudo actualizar tu lista de tiendas seguidas.");
+      return;
+    }
+    setFollowing(nextFollowing);
+    setProfile(currentProfile => currentProfile ? {
+      ...currentProfile,
+      followers_count: Math.max(0, currentProfile.followers_count + (nextFollowing ? 1 : -1)),
+    } : currentProfile);
+  }
+
+  async function submitReview(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!profile) return;
+    const supabase = createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) {
+      router.push(`/login?next=${encodeURIComponent(`/@${username}`)}`);
+      return;
+    }
+    if (user.id === profile.id) {
+      setMessage("No puedes dejar una reseña en tu propia tienda.");
+      setHasReviewed(true);
+      return;
+    }
+
+    const form = new FormData(event.currentTarget);
+    const rating = Number(form.get("rating"));
+    const comment = String(form.get("comment") ?? "").trim();
+    const { data, error: reviewError } = await supabase.from("reviews").insert({
+      seller_id: profile.id,
+      reviewer_id: user.id,
+      rating,
+      comment,
+    }).select("id,rating,comment,created_at,reviewer:profiles!reviews_reviewer_id_fkey(username)").single();
+
+    if (reviewError) {
+      setMessage(reviewError.code === "23505" ? "Ya publicaste una reseña para esta tienda." : "No pudimos publicar tu reseña. Inténtalo otra vez.");
+      if (reviewError.code === "23505") setHasReviewed(true);
+      return;
+    }
+
+    const reviewCount = profile.reviews_count + 1;
+    const ratingAverage = (Number(profile.rating_avg) * profile.reviews_count + rating) / reviewCount;
+    setProfile(currentProfile => currentProfile ? {
+      ...currentProfile,
+      reviews_count: reviewCount,
+      rating_avg: Math.round(ratingAverage * 10) / 10,
+    } : currentProfile);
+    setReviews(currentReviews => [data as unknown as Review, ...currentReviews]);
+    setHasReviewed(true);
+    setMessage("Gracias por compartir tu experiencia.");
+    router.refresh();
+  }
+
+  return <>
+    <Topbar />
+    <main className="shell storePage" style={{ paddingBottom: 90 }}>
+      <Link href="/">← Feed</Link>
+      {loading ? <p>Cargando tienda…</p> : !profile ? <div className="marketEmpty"><h1>Tienda no encontrada</h1><p>{message}</p></div> : <>
+        <section className="storeHero">
+          <div className="cover">{!lowData && profile.cover_url && <img src={profile.cover_url} alt="" />}</div>
+          <div className="storeInfo">
+            <div className="avatar large">{!lowData && profile.avatar_url ? <img className="profileAvatar" src={profile.avatar_url} alt="" /> : "🐊"}</div>
+            <div><h1>{profile.display_name || `@${profile.username}`} {profile.is_verified && <span aria-label="Vendedor verificado">✓</span>}</h1>
+              <p className="muted">@{profile.username} · {profile.municipality}, {profile.province}</p><p>{profile.bio}</p></div>
+            {viewerId !== profile.id && <button className="lime" onClick={() => void toggleFollow()}>{following ? "✓ Siguiendo" : "+ Seguir tienda"}</button>}
+            <ReportButton targetId={profile.id} targetType="profile" />
+          </div>
+          <div className="stats"><span><b>{profile.followers_count}</b> seguidores</span><span><b>{products.filter(item => item.status === "active").length}</b> anuncios activos</span><span><b>{Number(profile.rating_avg).toFixed(1)} ★</b> {profile.reviews_count} reseñas</span></div>
+        </section>
+        {message && <p className="formNotice" role="status">{message}</p>}
+        <div className="row spread storeControls">
+          <div className="row">
+            <button className={`chip ${tab === "Activos" ? "active" : ""}`} onClick={() => setTab("Activos")}>Catálogo activo</button>
+            <button className={`chip ${tab === "Vendidos" ? "active" : ""}`} onClick={() => setTab("Vendidos")}>Vendidos</button>
+            <button className={`chip ${tab === "Reseñas" ? "active" : ""}`} onClick={() => setTab("Reseñas")}>Reseñas ({reviews.length})</button>
+          </div>
+          <div className="row"><input className="search" aria-label="Buscar en tienda" placeholder="Buscar en tienda" value={query} onChange={event => setQuery(event.target.value)} />
+            <button className="chip" onClick={() => setView(view === "grid" ? "list" : "grid")}>{view === "grid" ? "☷ Lista" : "▦ Cuadrícula"}</button></div>
+        </div>
+        {tab !== "Reseñas" ? <div className={view === "grid" ? "grid" : "storeList"}>
+          {current.map(item => <Link className="card storeProduct" href={`/p/${item.id}`} key={item.id} style={{ color: "inherit", textDecoration: "none" }}>
+            <div className="photo">{lowData ? <span className="dataSaverLabel">Ahorro de datos</span> : item.photos?.[0] ? <img className="productThumb" src={item.photos[0]} alt="" loading="lazy" /> : item.icon}</div>
+            <div className="pad"><b>{item.title}</b><div className="price">{money(item.price, item.currency)}</div></div>
+          </Link>)}
+          {!current.length && <p className="muted">No hay anuncios en esta sección con esa búsqueda.</p>}
+        </div> : <>
+          <h2>Opiniones de la comunidad</h2>
+          {reviews.map(review => <article className="card pad review" key={review.id}>
+            <b>{"★".repeat(review.rating)} · @{review.reviewer?.username || "comprador"}</b>
+            <p>{review.comment}</p><span className="muted">{new Date(review.created_at).toLocaleDateString("es-CU")}</span>
+          </article>)}
+          {!hasReviewed && <form className="card formCard" onSubmit={event => void submitReview(event)}>
+            <h3>Comparte tu experiencia</h3>
+            <label>Valoración<select name="rating"><option value="5">5 estrellas</option><option value="4">4 estrellas</option><option value="3">3 estrellas</option><option value="2">2 estrellas</option><option value="1">1 estrella</option></select></label>
+            <label>Tu reseña<textarea required name="comment" minLength={8} maxLength={1000} /></label>
+            <button className="lime">Publicar reseña</button>
+          </form>}
+        </>}
+      </>}
+    </main>
+    <BottomNav />
+  </>;
+}

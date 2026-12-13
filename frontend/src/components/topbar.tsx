@@ -16,29 +16,40 @@ export default function Topbar() {
 
   useEffect(() => {
     const supabase = createClient();
-    setSaving(localStorage.getItem("chopi_data_saver") === "true");
-    setProvince(normalizeProvinceFilter(localStorage.getItem("chopi_province")));
+    try {
+      setSaving(localStorage.getItem("chopi_data_saver") === "true");
+    } catch {
+      setSaving(false);
+    }
+    try {
+      setProvince(normalizeProvinceFilter(localStorage.getItem("chopi_province")));
+    } catch {
+      setProvince("Toda Cuba");
+    }
     supabase.auth.getUser().then(({ data }) => setSignedIn(Boolean(data.user)));
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => setSignedIn(Boolean(session?.user)));
     const onProvince = (event: Event) => setProvince(normalizeProvinceFilter((event as CustomEvent<unknown>).detail));
     const focusSearch = () => searchInput.current?.focus();
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === "chopi_data_saver") setSaving(event.newValue === "true");
+      if (event.key === "chopi_province") setProvince(normalizeProvinceFilter(event.newValue));
+    };
     window.addEventListener("chopi-province", onProvince);
     window.addEventListener("chopi-focus-search", focusSearch);
-    if (sessionStorage.getItem("chopi_focus_search") === "true") {
-      sessionStorage.removeItem("chopi_focus_search");
-      requestAnimationFrame(focusSearch);
-    }
+    window.addEventListener("storage", onStorage);
+    if (new URLSearchParams(window.location.search).has("buscar")) requestAnimationFrame(focusSearch);
     return () => {
       subscription.unsubscribe();
       window.removeEventListener("chopi-province", onProvince);
       window.removeEventListener("chopi-focus-search", focusSearch);
+      window.removeEventListener("storage", onStorage);
     };
   }, []);
 
   function chooseProvince(value: string) {
     const nextProvince = normalizeProvinceFilter(value);
     setProvince(nextProvince);
-    localStorage.setItem("chopi_province", nextProvince);
+    try { localStorage.setItem("chopi_province", nextProvince); } catch { /* The current page still applies this choice. */ }
     window.dispatchEvent(new CustomEvent("chopi-province", { detail: nextProvince }));
   }
 
@@ -66,8 +77,8 @@ export default function Topbar() {
         <button type="button" className={`toggle dataToggle ${saving ? "saving" : ""}`} onClick={() => {
           const next = !saving;
           setSaving(next);
-          localStorage.setItem("chopi_data_saver", String(next));
-          window.dispatchEvent(new Event("chopi-data-saver"));
+          try { localStorage.setItem("chopi_data_saver", String(next)); } catch { /* Storage may be disabled. */ }
+          window.dispatchEvent(new CustomEvent("chopi-data-saver", { detail: next }));
         }}>{saving ? "Ahorro" : "Datos"}</button>
         <Link className="headerIconLink" href="/favoritos" aria-label="Favoritos"><Heart size={21} /><span>Favoritos</span></Link>
         {signedIn

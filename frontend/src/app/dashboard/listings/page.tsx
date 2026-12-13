@@ -8,6 +8,7 @@ import { createClient } from "@/lib/supabase/client";
 import { getSellerListings } from "@/lib/listings";
 import type { Product } from "@/lib/product";
 import { money } from "@/lib/formatters";
+import { useDataSaver } from "@/hooks/use-data-saver";
 
 const filters = ["Todos", "Activos", "Pausados", "Vendidos"] as const;
 type InventoryFilter = typeof filters[number];
@@ -22,6 +23,7 @@ function getListingMediaPaths(item: Product, userId: string) {
 }
 
 export default function Inventory() {
+  const lowData = useDataSaver();
   const [products, setProducts] = useState<Product[]>([]);
   const [filter, setFilter] = useState<InventoryFilter>("Todos");
   const [loading, setLoading] = useState(true);
@@ -139,7 +141,7 @@ export default function Inventory() {
         {error && <p className="formError" role="alert">{error}{!loading && !products.length && <button className="chip" onClick={() => void load()}>Reintentar</button>}</p>}
         {loading ? <p>Cargando tus anuncios…</p> : filtered.length ? (
           <section className="section">{filtered.map(item => <article className="card inventoryRow" key={item.id}>
-            <div className="miniPhoto">{item.photos?.[0] ? <img src={item.photos[0]} alt="" loading="lazy" /> : item.icon}</div>
+            <div className="miniPhoto">{lowData ? <span className="dataSaverLabel">Ahorro</span> : item.photos?.[0] ? <img src={item.photos[0]} alt="" loading="lazy" /> : item.icon}</div>
             <div className="inventoryName"><b>{item.title}</b><p className="price">{money(item.price, item.currency)}</p><span className="muted">{item.views} vistas · {item.favorites} guardados · {item.leads} contactos</span></div>
             <div className="row wrap">
               <button className="chip" disabled={busyListingId === item.id} onClick={() => void updateListing(item.id, { status: item.status === "active" ? "paused" : "active" })}>{item.status === "active" ? "Pausar" : "Reactivar"}</button>
