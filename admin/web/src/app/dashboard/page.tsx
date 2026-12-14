@@ -6,39 +6,43 @@ import Topbar from "@chopi/shared/components/topbar";
 import BottomNav from "@chopi/shared/components/bottom-nav";
 import { createClient } from "@chopi/shared/lib/supabase/client";
 
-type ActivityEvent = { event_type: "view" | "whatsapp"; created_at: string };
+type ActivityEvent = { event_day: string; event_type: "view" | "whatsapp"; event_count: number };
 type ActivityDay = { key: string; label: string; views: number; contacts: number };
 type DashboardListing = { id: string; title: string; status: "active" | "paused" | "sold"; views: number; leads: number; favorites: number };
+type DashboardData = { total_views: number; total_contacts: number; active_listings: number; total_favorites: number; top_listings: DashboardListing[]; activity: ActivityEvent[] };
 
 function getDayKey(date: Date): string {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+  const parts = new Intl.DateTimeFormat("en-US", { timeZone: "America/Havana", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(date);
+  const part = (type: string) => parts.find(value => value.type === type)?.value ?? "00";
+  return `${part("year")}-${part("month")}-${part("day")}`;
 }
 
 function createActivityDays(events: ActivityEvent[]): ActivityDay[] {
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
+  const [year, month, day] = getDayKey(new Date()).split("-").map(Number);
+  const today = new Date(Date.UTC(year, month - 1, day));
   const days = Array.from({ length: 7 }, (_, index) => {
     const date = new Date(today);
-    date.setDate(today.getDate() - (6 - index));
+    date.setUTCDate(today.getUTCDate() - (6 - index));
     return {
-      key: getDayKey(date),
-      label: date.toLocaleDateString("es-CU", { weekday: "short" }).replace(".", ""),
+      key: date.toISOString().slice(0, 10),
+      label: new Intl.DateTimeFormat("es-CU", { weekday: "short", timeZone: "UTC" }).format(date).replace(".", ""),
       views: 0,
       contacts: 0,
     };
   });
   const totals = new Map(days.map(day => [day.key, day]));
   for (const event of events) {
-    const day = totals.get(getDayKey(new Date(event.created_at)));
+    const day = totals.get(event.event_day);
     if (!day) continue;
-    if (event.event_type === "view") day.views += 1;
-    if (event.event_type === "whatsapp") day.contacts += 1;
+    if (event.event_type === "view") day.views += event.event_count;
+    if (event.event_type === "whatsapp") day.contacts += event.event_count;
   }
   return days;
 }
 
 export default function Dashboard() {
   const [products, setProducts] = useState<DashboardListing[]>([]);
+  const [summary, setSummary] = useState({ views: 0, contacts: 0, activeListings: 0, favorites: 0 });
   const [activity, setActivity] = useState<ActivityDay[]>([]);
   const [displayName, setDisplayName] = useState("tu tienda");
   const [loading, setLoading] = useState(true);
@@ -52,26 +56,22 @@ export default function Dashboard() {
       if (authError) throw authError;
       if (!user) return;
 
-      const start = new Date();
-      start.setHours(0, 0, 0, 0);
-      start.setDate(start.getDate() - 6);
-      const [profileResult, listings, eventResult] = await Promise.all([
+      const [profileResult, dashboardResult] = await Promise.all([
         supabase.from("profiles").select("display_name").eq("id", user.id).maybeSingle(),
-        supabase.from("listings").select("id,title,status,views_count,whatsapp_clicks,favorites_count").eq("seller_id", user.id),
-        supabase.from("listing_events").select("event_type,created_at").eq("seller_id", user.id).gte("created_at", start.toISOString()),
+        supabase.rpc("get_seller_dashboard_data"),
       ]);
 
-      if (profileResult.error || listings.error || eventResult.error) setError("No pudimos cargar todas las métricas recientes.");
+      if (profileResult.error || dashboardResult.error) setError("No pudimos cargar todas las métricas recientes.");
       setDisplayName(profileResult.data?.display_name || "tu tienda");
-      setProducts((listings.data ?? []).map(listing => ({
-        id: listing.id,
-        title: listing.title,
-        status: listing.status,
-        views: listing.views_count,
-        leads: listing.whatsapp_clicks,
-        favorites: listing.favorites_count,
-      })));
-      setActivity(createActivityDays((eventResult.data ?? []) as ActivityEvent[]));
+      const dashboard = (dashboardResult.data?.[0] ?? null) as DashboardData | null;
+      setSummary({
+        views: dashboard?.total_views ?? 0,
+        contacts: dashboard?.total_contacts ?? 0,
+        activeListings: dashboard?.active_listings ?? 0,
+        favorites: dashboard?.total_favorites ?? 0,
+      });
+      setProducts(dashboard?.top_listings ?? []);
+      setActivity(createActivityDays(dashboard?.activity ?? []));
     } catch {
       setError("No pudimos cargar el panel. Comprueba tu conexión e inténtalo otra vez.");
     } finally {
@@ -81,9 +81,6 @@ export default function Dashboard() {
 
   useEffect(() => { void load(); }, [load]);
 
-  const views = products.reduce((total, item) => total + item.views, 0);
-  const leads = products.reduce((total, item) => total + item.leads, 0);
-  const favorites = products.reduce((total, item) => total + item.favorites, 0);
   const maxActivity = Math.max(1, ...activity.flatMap(day => [day.views, day.contacts]));
 
   return (
@@ -97,10 +94,10 @@ export default function Dashboard() {
         {loading ? <p>Cargando métricas…</p> : <>
           {error && <p className="formError" role="alert">{error}</p>}
           <div className="kpis">
-            <article className="card pad"><span className="muted">Vistas</span><b>{views.toLocaleString()}</b><small>vistas de anuncios</small></article>
-            <article className="card pad"><span className="muted">Contactos</span><b>{leads}</b><small>clics en WhatsApp</small></article>
-            <article className="card pad"><span className="muted">Activos</span><b>{products.filter(item => item.status === "active").length}</b><small>publicaciones</small></article>
-            <article className="card pad"><span className="muted">Guardados</span><b>{favorites}</b><small>favoritos acumulados</small></article>
+            <article className="card pad"><span className="muted">Vistas</span><b>{summary.views.toLocaleString()}</b><small>vistas de anuncios</small></article>
+            <article className="card pad"><span className="muted">Contactos</span><b>{summary.contacts}</b><small>clics en WhatsApp</small></article>
+            <article className="card pad"><span className="muted">Activos</span><b>{summary.activeListings}</b><small>publicaciones</small></article>
+            <article className="card pad"><span className="muted">Guardados</span><b>{summary.favorites}</b><small>favoritos acumulados</small></article>
           </div>
           <section className="section card pad">
             <div className="row spread"><h2>Actividad · últimos 7 días</h2><div className="activityLegend"><span><i className="viewKey" /> Vistas</span><span><i className="contactKey" /> WhatsApp</span></div></div>
@@ -116,7 +113,7 @@ export default function Dashboard() {
           </section>
           <section className="section card pad">
             <div className="row spread"><h2>Rendimiento por anuncio</h2><Link href="/dashboard/listings">Ver inventario →</Link></div>
-            {products.length ? products.slice(0, 6).map(item => <div className="metricRow" key={item.id}><span>{item.title}</span><div className="metricTrack"><i style={{ width: `${Math.max(2, Math.min(100, views ? item.views / views * 100 : 2))}%` }} /></div><b>{item.views} vistas</b></div>) : <p className="muted">Publica anuncios para empezar a recibir visitas.</p>}
+            {products.length ? products.map(item => <div className="metricRow" key={item.id}><span>{item.title}</span><div className="metricTrack"><i style={{ width: `${Math.max(2, Math.min(100, summary.views ? item.views / summary.views * 100 : 2))}%` }} /></div><b>{item.views} vistas</b></div>) : <p className="muted">Publica anuncios para empezar a recibir visitas.</p>}
           </section>
         </>}
         <div className="row"><Link className="chip" href="/dashboard/listings">📦 Inventario</Link><Link className="chip" href="/dashboard/settings">⚙ Configurar tienda</Link></div>
