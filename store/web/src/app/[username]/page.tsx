@@ -7,7 +7,7 @@ import Topbar from "@chopi/shared/components/topbar";
 import BottomNav from "@chopi/shared/components/bottom-nav";
 import ReportButton from "@chopi/shared/components/report-button";
 import { createClient } from "@chopi/shared/lib/supabase/client";
-import { getSellerListings } from "@chopi/shared/lib/listings";
+import { getSellerListingPage, REVIEW_PAGE_SIZE, STOREFRONT_PAGE_SIZE } from "@chopi/shared/lib/listings";
 import type { Product } from "@chopi/shared/lib/product";
 import { money } from "@chopi/shared/lib/formatters";
 import { useDataSaver } from "@chopi/shared/hooks/use-data-saver";
@@ -37,6 +37,11 @@ export default function Store() {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [products, setProducts] = useState<Product[]>([]);
   const [reviews, setReviews] = useState<Review[]>([]);
+  const [activeListingCount, setActiveListingCount] = useState(0);
+  const [hasMoreProducts, setHasMoreProducts] = useState(false);
+  const [hasMoreReviews, setHasMoreReviews] = useState(false);
+  const [loadingMoreProducts, setLoadingMoreProducts] = useState(false);
+  const [loadingMoreReviews, setLoadingMoreReviews] = useState(false);
   const [viewerId, setViewerId] = useState<string | null>(null);
   const [following, setFollowing] = useState(false);
   const [savingFollow, setSavingFollow] = useState(false);
@@ -58,6 +63,9 @@ export default function Store() {
       setProfile(null);
       setProducts([]);
       setReviews([]);
+      setActiveListingCount(0);
+      setHasMoreProducts(false);
+      setHasMoreReviews(false);
       setViewerId(null);
       setHasReviewed(false);
       setFollowing(false);
@@ -75,18 +83,25 @@ export default function Store() {
         }
         setProfile(store);
 
-        const [userResult, listings, reviewResult] = await Promise.all([
+        const [userResult, listingPage, activeListingResult, reviewResult] = await Promise.all([
           supabase.auth.getUser(),
-          getSellerListings(store.id),
+          getSellerListingPage(store.id),
+          supabase.from("listings").select("id", { count: "exact", head: true }).eq("seller_id", store.id).eq("status", "active"),
           supabase.from("reviews")
-            .select("id,rating,comment,created_at,reviewer:profiles!reviews_reviewer_id_fkey(username)")
+            .select("id,rating,comment,created_at,reviewer:profiles!reviews_reviewer_id_fkey(username)", { count: "exact" })
             .eq("seller_id", store.id)
-            .order("created_at", { ascending: false }),
+            .order("created_at", { ascending: false }).order("id", { ascending: false }).range(0, REVIEW_PAGE_SIZE - 1),
         ]);
         if (!active) return;
-        setProducts(listings);
+        setProducts(listingPage.products);
+        setHasMoreProducts(listingPage.hasMore);
+        setActiveListingCount(activeListingResult.count ?? 0);
+        if (activeListingResult.error) setMessage("No pudimos cargar el total de anuncios activos de esta tienda.");
         if (reviewResult.error) setMessage("No pudimos cargar las reseñas de esta tienda.");
-        else setReviews((reviewResult.data ?? []) as unknown as Review[]);
+        else {
+          setReviews((reviewResult.data ?? []) as unknown as Review[]);
+          setHasMoreReviews((reviewResult.data?.length ?? 0) < (reviewResult.count ?? 0));
+        }
 
         if (userResult.error) {
           setMessage(current => [current, "No pudimos cargar todas las preferencias de esta tienda."].filter(Boolean).join(" "));
@@ -119,6 +134,41 @@ export default function Store() {
   const current = useMemo(() => products.filter(item =>
     (tab === "Vendidos" ? item.status === "sold" : item.status === "active")
       && item.title.toLowerCase().includes(query.trim().toLowerCase())), [products, tab, query]);
+
+  async function loadMoreProducts() {
+    if (!profile || loadingMoreProducts || !hasMoreProducts) return;
+    setLoadingMoreProducts(true);
+    try {
+      const page = await getSellerListingPage(profile.id, products.length, STOREFRONT_PAGE_SIZE);
+      setProducts(currentProducts => [...currentProducts, ...page.products]);
+      setHasMoreProducts(page.hasMore);
+      setMessage("");
+    } catch {
+      setMessage("No pudimos cargar más publicaciones. Comprueba tu conexión e inténtalo otra vez.");
+    } finally {
+      setLoadingMoreProducts(false);
+    }
+  }
+
+  async function loadMoreReviews() {
+    if (!profile || loadingMoreReviews || !hasMoreReviews) return;
+    setLoadingMoreReviews(true);
+    try {
+      const { data, error: reviewError, count } = await createClient().from("reviews")
+        .select("id,rating,comment,created_at,reviewer:profiles!reviews_reviewer_id_fkey(username)", { count: "exact" })
+        .eq("seller_id", profile.id)
+        .order("created_at", { ascending: false }).order("id", { ascending: false })
+        .range(reviews.length, reviews.length + REVIEW_PAGE_SIZE - 1);
+      if (reviewError) throw reviewError;
+      setReviews(currentReviews => [...currentReviews, ...((data ?? []) as unknown as Review[])]);
+      setHasMoreReviews(reviews.length + (data?.length ?? 0) < (count ?? 0));
+      setMessage("");
+    } catch {
+      setMessage("No pudimos cargar más reseñas. Comprueba tu conexión e inténtalo otra vez.");
+    } finally {
+      setLoadingMoreReviews(false);
+    }
+  }
 
   async function toggleFollow() {
     if (!profile || savingFollow) return;
@@ -218,14 +268,14 @@ export default function Store() {
             {viewerId !== profile.id && <button className="lime" onClick={() => void toggleFollow()}>{following ? "✓ Siguiendo" : "+ Seguir tienda"}</button>}
             <ReportButton targetId={profile.id} targetType="profile" />
           </div>
-          <div className="stats"><span><b>{profile.followers_count}</b> seguidores</span><span><b>{products.filter(item => item.status === "active").length}</b> anuncios activos</span><span><b>{Number(profile.rating_avg).toFixed(1)} ★</b> {profile.reviews_count} reseñas</span></div>
+          <div className="stats"><span><b>{profile.followers_count}</b> seguidores</span><span><b>{activeListingCount}</b> anuncios activos</span><span><b>{Number(profile.rating_avg).toFixed(1)} ★</b> {profile.reviews_count} reseñas</span></div>
         </section>
         {message && <p className="formNotice" role="status">{message}</p>}
         <div className="row spread storeControls">
           <div className="row">
             <button className={`chip ${tab === "Activos" ? "active" : ""}`} onClick={() => setTab("Activos")}>Catálogo activo</button>
             <button className={`chip ${tab === "Vendidos" ? "active" : ""}`} onClick={() => setTab("Vendidos")}>Vendidos</button>
-            <button className={`chip ${tab === "Reseñas" ? "active" : ""}`} onClick={() => setTab("Reseñas")}>Reseñas ({reviews.length})</button>
+            <button className={`chip ${tab === "Reseñas" ? "active" : ""}`} onClick={() => setTab("Reseñas")}>Reseñas ({profile.reviews_count})</button>
           </div>
           <div className="row"><input className="search" aria-label="Buscar en tienda" placeholder="Buscar en tienda" value={query} onChange={event => setQuery(event.target.value)} />
             <button className="chip" onClick={() => setView(view === "grid" ? "list" : "grid")}>{view === "grid" ? "☷ Lista" : "▦ Cuadrícula"}</button></div>
@@ -235,7 +285,8 @@ export default function Store() {
             <div className="photo">{lowData ? <span className="dataSaverLabel">Ahorro de datos</span> : item.photos?.[0] ? <img className="productThumb" src={item.photos[0]} alt="" loading="lazy" /> : item.icon}</div>
             <div className="pad"><b>{item.title}</b><div className="price">{money(item.price, item.currency)}</div></div>
           </Link>)}
-          {!current.length && !message && <p className="muted">No hay anuncios en esta sección con esa búsqueda.</p>}
+          {!current.length && !message && <p className="muted">{hasMoreProducts ? "No hay coincidencias entre las publicaciones cargadas. Carga más para seguir buscando." : "No hay anuncios en esta sección con esa búsqueda."}</p>}
+          {hasMoreProducts && <button className="chip" disabled={loadingMoreProducts} onClick={() => void loadMoreProducts()}>{loadingMoreProducts ? "Cargando publicaciones…" : `Cargar más publicaciones (${products.length})`}</button>}
         </div> : <>
           <h2>Opiniones de la comunidad</h2>
           {reviews.map(review => <article className="card pad review" key={review.id}>
@@ -248,6 +299,7 @@ export default function Store() {
             <label>Tu reseña<textarea required name="comment" minLength={8} maxLength={1000} /></label>
             <button className="lime" disabled={submittingReview}>{submittingReview ? "Publicando…" : "Publicar reseña"}</button>
           </form>}
+          {hasMoreReviews && <button className="chip" disabled={loadingMoreReviews} onClick={() => void loadMoreReviews()}>{loadingMoreReviews ? "Cargando reseñas…" : `Cargar más reseñas (${reviews.length} de ${profile.reviews_count})`}</button>}
         </>}
       </>}
     </main>

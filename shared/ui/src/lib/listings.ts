@@ -12,7 +12,11 @@ type ListingRow = {
   categories: { name: string; icon: string | null } | null;
 };
 
-const listingSelect = "*, profiles!listings_seller_id_fkey(username,display_name,avatar_url,whatsapp,telegram,phone,rating_avg,reviews_count,is_verified), imported_sellers!listings_imported_seller_id_fkey(slug,display_name,avatar_url,whatsapp,telegram,phone), categories(name,icon)";
+const listingSelect = "id,title,description,price,currency,is_negotiable,condition,province,municipality,delivery_available,images,stock,status,views_count,whatsapp_clicks,favorites_count,seller_id,imported_seller_id,is_seeded,profiles!listings_seller_id_fkey(username,display_name,avatar_url,whatsapp,telegram,phone,rating_avg,reviews_count,is_verified),imported_sellers!listings_imported_seller_id_fkey(slug,display_name,avatar_url,whatsapp,telegram,phone),categories(name,icon)";
+export const STOREFRONT_PAGE_SIZE = 24;
+export const REVIEW_PAGE_SIZE = 20;
+
+export type ListingPage = { products: Product[]; total: number; hasMore: boolean };
 
 export function mapListing(row: ListingRow): Product {
   const seller = row.profiles ?? row.imported_sellers;
@@ -42,19 +46,35 @@ export async function getActiveListings(offset = 0, pageSize = 24): Promise<Prod
 export async function getSellerListings(sellerId: string): Promise<Product[]> {
   const { data, error } = await createClient().from("listings")
     .select(listingSelect)
-    .eq("seller_id", sellerId).order("created_at", { ascending: false }).order("id", { ascending: false });
+    .eq("seller_id", sellerId)
+    .order("created_at", { ascending: false }).order("id", { ascending: false });
   if (error) throw error;
   return ((data ?? []) as unknown as ListingRow[]).map(mapListing);
 }
 
-export async function getImportedSellerListings(importedSellerId: string): Promise<Product[]> {
-  const { data, error } = await createClient().from("listings")
-    .select(listingSelect)
+export async function getSellerListingPage(sellerId: string, offset = 0, pageSize = STOREFRONT_PAGE_SIZE): Promise<ListingPage> {
+  const { data, error, count } = await createClient().from("listings")
+    .select(listingSelect, { count: "exact" })
+    .eq("seller_id", sellerId).in("status", ["active", "sold"])
+    .order("created_at", { ascending: false }).order("id", { ascending: false })
+    .range(offset, offset + pageSize - 1);
+  if (error) throw error;
+  const products = ((data ?? []) as unknown as ListingRow[]).map(mapListing);
+  const total = count ?? products.length;
+  return { products, total, hasMore: offset + products.length < total };
+}
+
+export async function getImportedSellerListings(importedSellerId: string, offset = 0, pageSize = STOREFRONT_PAGE_SIZE): Promise<ListingPage> {
+  const { data, error, count } = await createClient().from("listings")
+    .select(listingSelect, { count: "exact" })
     .eq("imported_seller_id", importedSellerId)
     .in("status", ["active", "sold"])
-    .order("created_at", { ascending: false }).order("id", { ascending: false });
+    .order("created_at", { ascending: false }).order("id", { ascending: false })
+    .range(offset, offset + pageSize - 1);
   if (error) throw error;
-  return ((data ?? []) as unknown as ListingRow[]).map(mapListing);
+  const products = ((data ?? []) as unknown as ListingRow[]).map(mapListing);
+  const total = count ?? products.length;
+  return { products, total, hasMore: offset + products.length < total };
 }
 
 export async function getListingById(listingId: string): Promise<Product | null> {
