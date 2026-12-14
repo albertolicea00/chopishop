@@ -51,7 +51,9 @@ function getImportedSellerMediaPaths(sellers: ImportedSellerMedia[]) {
       try {
         const imageUrl = new URL(value);
         if (imageUrl.origin !== storageUrl.origin || !imageUrl.pathname.startsWith(storageUrl.pathname)) continue;
-        paths.add(decodeURIComponent(imageUrl.pathname.slice(storageUrl.pathname.length)));
+        const path = decodeURIComponent(imageUrl.pathname.slice(storageUrl.pathname.length));
+        const [folder, sellerId, ...filePath] = path.split("/");
+        if (folder === "imported_sellers" && sellerId === seller.id && filePath.length) paths.add(path);
       } catch {
         // Ignore external or malformed image URLs.
       }
@@ -66,9 +68,13 @@ export default function Admin() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [category, setCategory] = useState<CategoryDraft>(emptyCategory);
   const [listingCount, setListingCount] = useState(0);
+  const [verifiedSellerCount, setVerifiedSellerCount] = useState(0);
   const [seededListingCount, setSeededListingCount] = useState(0);
   const [importedSellerCount, setImportedSellerCount] = useState(0);
+  const [hasMoreSellers, setHasMoreSellers] = useState(false);
+  const [loadingSellers, setLoadingSellers] = useState(false);
   const [purgingSeeded, setPurgingSeeded] = useState(false);
+  const [savingCategory, setSavingCategory] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
@@ -78,19 +84,22 @@ export default function Admin() {
     setError("");
     try {
       const supabase = createClient();
-      const [reportResult, sellerResult, listingResult, seededListingResult, importedSellerResult, categoryResult] = await Promise.all([
+      const [reportResult, sellerResult, verifiedSellerResult, listingResult, seededListingResult, importedSellerResult, categoryResult] = await Promise.all([
         supabase.from("reports").select("id,target_type,target_id,reason,status,created_at").eq("status", "pending").order("created_at", { ascending: false }),
-        supabase.from("profiles").select("id,username,display_name,is_verified").eq("role", "user").order("created_at", { ascending: false }).limit(50),
+        supabase.from("profiles").select("id,username,display_name,is_verified").eq("role", "user").order("created_at", { ascending: false }).order("id").range(0, 49),
+        supabase.from("profiles").select("id", { count: "exact", head: true }).eq("role", "user").eq("is_verified", true),
         supabase.from("listings").select("id", { count: "exact", head: true }).eq("status", "active"),
         supabase.from("listings").select("id", { count: "exact", head: true }).eq("is_seeded", true),
         supabase.from("imported_sellers").select("id", { count: "exact", head: true }),
         supabase.from("categories").select("id,slug,name,icon,sort_order").order("sort_order"),
       ]);
-      const requestError = reportResult.error || sellerResult.error || listingResult.error || seededListingResult.error || importedSellerResult.error || categoryResult.error;
+      const requestError = reportResult.error || sellerResult.error || verifiedSellerResult.error || listingResult.error || seededListingResult.error || importedSellerResult.error || categoryResult.error;
       if (requestError) setError("No pudimos cargar todos los datos de moderación. Inténtalo otra vez.");
       setReports(reportResult.data ?? []);
       setSellers(sellerResult.data ?? []);
+      setHasMoreSellers((sellerResult.data?.length ?? 0) === 50);
       setCategories(categoryResult.data ?? []);
+      setVerifiedSellerCount(verifiedSellerResult.count ?? 0);
       setListingCount(listingResult.count ?? 0);
       setSeededListingCount(seededListingResult.count ?? 0);
       setImportedSellerCount(importedSellerResult.count ?? 0);
@@ -103,6 +112,27 @@ export default function Admin() {
 
   useEffect(() => { void load(); }, [load]);
 
+  async function loadMoreSellers() {
+    if (loadingSellers || !hasMoreSellers) return;
+    setLoadingSellers(true);
+    try {
+      const { data, error: sellerError } = await createClient().from("profiles")
+        .select("id,username,display_name,is_verified")
+        .eq("role", "user")
+        .order("created_at", { ascending: false })
+        .order("id")
+        .range(sellers.length, sellers.length + 49);
+      if (sellerError) throw sellerError;
+      setSellers(current => [...current, ...(data ?? [])]);
+      setHasMoreSellers((data?.length ?? 0) === 50);
+      setError("");
+    } catch {
+      setError("No pudimos cargar más vendedores. Comprueba tu conexión e inténtalo otra vez.");
+    } finally {
+      setLoadingSellers(false);
+    }
+  }
+
   async function removeSeededContent() {
     if ((!seededListingCount && !importedSellerCount) || purgingSeeded) return;
     const confirmed = window.confirm(`Vas a eliminar ${seededListingCount} publicaciones temporales y ${importedSellerCount} perfiles importados. Las publicaciones de vendedores reales no se tocarán. ¿Continuar?`);
@@ -112,6 +142,8 @@ export default function Admin() {
     setError("");
     setNotice("");
     const supabase = createClient();
+    let cleanupStarted = false;
+    let mediaCleanupStarted = false;
     try {
       const rows: SeededListingMedia[] = [];
       for (let offset = 0; ; offset += 500) {
@@ -133,6 +165,8 @@ export default function Admin() {
       }
 
       const mediaPaths = [...new Set([...getSeededMediaPaths(rows), ...getImportedSellerMediaPaths(importedSellers)])];
+      cleanupStarted = true;
+      mediaCleanupStarted = mediaPaths.length > 0;
       for (let offset = 0; offset < mediaPaths.length; offset += 100) {
         const { error: mediaError } = await supabase.storage.from("chopi-media").remove(mediaPaths.slice(offset, offset + 100));
         if (mediaError) throw mediaError;
@@ -148,45 +182,73 @@ export default function Admin() {
         const { error: sellerDeleteError } = await supabase.from("imported_sellers").delete().in("id", sellerIds.slice(offset, offset + 500));
         if (sellerDeleteError) throw sellerDeleteError;
       }
+
       setNotice("Se retiraron las publicaciones temporales y sus perfiles importados.");
       await load();
     } catch {
-      setError("No se pudo completar la limpieza. Comprueba el estado de los anuncios y vuelve a intentarlo.");
+      const cleanupError = mediaCleanupStarted
+        ? "No se completó la limpieza. Algunas imágenes pudieron borrarse; vuelve a intentarlo para retirar los registros restantes."
+        : "No se pudo completar la limpieza. Comprueba tu conexión y los permisos de administración e inténtalo otra vez.";
+      if (cleanupStarted) await load();
+      setError(cleanupError);
     } finally {
       setPurgingSeeded(false);
     }
   }
 
   async function resolve(report: Report, status: "resolved" | "dismissed") {
-    const { error: updateError } = await createClient().from("reports").update({ status }).eq("id", report.id);
-    if (updateError) { setError(updateError.message); return; }
-    await load();
+    setError("");
+    try {
+      const { error: updateError } = await createClient().from("reports").update({ status }).eq("id", report.id);
+      if (updateError) throw updateError;
+      await load();
+    } catch {
+      setError("No se pudo actualizar el reporte. Comprueba tu conexión e inténtalo otra vez.");
+    }
   }
 
   async function pauseListing(report: Report) {
     if (report.target_type !== "listing") { await resolve(report, "resolved"); return; }
-    const { error: updateError } = await createClient().from("listings").update({ status: "paused" }).eq("id", report.target_id);
-    if (updateError) { setError(updateError.message); return; }
-    await resolve(report, "resolved");
+    setError("");
+    try {
+      const { error: updateError } = await createClient().from("listings").update({ status: "paused" }).eq("id", report.target_id);
+      if (updateError) throw updateError;
+      await resolve(report, "resolved");
+    } catch {
+      setError("No se pudo pausar el anuncio. Comprueba tu conexión e inténtalo otra vez.");
+    }
   }
 
   async function toggleVerified(seller: Seller) {
-    const { error: updateError } = await createClient().from("profiles").update({ is_verified: !seller.is_verified }).eq("id", seller.id);
-    if (updateError) { setError(updateError.message); return; }
-    await load();
+    setError("");
+    try {
+      const { error: updateError } = await createClient().from("profiles").update({ is_verified: !seller.is_verified }).eq("id", seller.id);
+      if (updateError) throw updateError;
+      await load();
+    } catch {
+      setError("No se pudo cambiar la verificación del vendedor. Comprueba tu conexión e inténtalo otra vez.");
+    }
   }
 
   async function saveCategory(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (savingCategory) return;
+    setSavingCategory(true);
     const supabase = createClient();
     const values = { slug: category.slug.trim().toLowerCase(), name: category.name.trim(), icon: category.icon.trim(), sort_order: Number(category.sort_order) };
-    const result = category.id
-      ? await supabase.from("categories").update(values).eq("id", category.id)
-      : await supabase.from("categories").insert(values);
-    if (result.error) { setError(result.error.message); return; }
-    setCategory(emptyCategory);
     setError("");
-    await load();
+    try {
+      const result = category.id
+        ? await supabase.from("categories").update(values).eq("id", category.id)
+        : await supabase.from("categories").insert(values);
+      if (result.error) throw result.error;
+      setCategory(emptyCategory);
+      await load();
+    } catch {
+      setError("No se pudo guardar la categoría. Comprueba que el identificador no esté repetido e inténtalo otra vez.");
+    } finally {
+      setSavingCategory(false);
+    }
   }
 
   return (
@@ -200,7 +262,7 @@ export default function Admin() {
         {loading ? <p>Cargando herramientas de administración…</p> : <>
           <div className="kpis">
             <article className="card pad"><span className="muted">Reportes pendientes</span><b>{reports.length}</b></article>
-            <article className="card pad"><span className="muted">Vendedores verificados</span><b>{sellers.filter(seller => seller.is_verified).length}</b></article>
+            <article className="card pad"><span className="muted">Vendedores verificados</span><b>{verifiedSellerCount}</b></article>
             <article className="card pad"><span className="muted">Anuncios activos</span><b>{listingCount}</b></article>
             <article className="card pad"><span className="muted">Anuncios de arranque</span><b>{seededListingCount}</b><small>marcados para limpieza futura</small></article>
           </div>
@@ -214,6 +276,7 @@ export default function Admin() {
           )) : <article className="card pad">No hay reportes pendientes.</article>}
           <h2>Verificación de vendedores</h2>
           {sellers.map(seller => <article className="card pad row spread" key={seller.id}><div><b>{seller.display_name || seller.username}</b><p className="muted">@{seller.username}</p></div><button className="chip" onClick={() => void toggleVerified(seller)}>{seller.is_verified ? "✓ Verificado · Quitar" : "Aprobar verificación"}</button></article>)}
+          {hasMoreSellers && <button className="chip" disabled={loadingSellers} onClick={() => void loadMoreSellers()}>{loadingSellers ? "Cargando vendedores…" : "Cargar más vendedores"}</button>}
           <section className="section">
             <div className="row spread"><h2>Categorías</h2><span className="muted">{categories.length} categorías</span></div>
             <form className="card formCard" onSubmit={event => void saveCategory(event)}>
@@ -226,7 +289,7 @@ export default function Admin() {
                 <label>Icono<input maxLength={8} value={category.icon} onChange={event => setCategory(current => ({ ...current, icon: event.target.value }))} /></label>
                 <label>Orden<input type="number" min="0" value={category.sort_order} onChange={event => setCategory(current => ({ ...current, sort_order: Number(event.target.value) }))} /></label>
               </div>
-              <div className="row"><button className="lime">{category.id ? "Guardar categoría" : "Añadir categoría"}</button>{category.id && <button type="button" className="chip" onClick={() => setCategory(emptyCategory)}>Cancelar</button>}</div>
+              <div className="row"><button className="lime" disabled={savingCategory}>{savingCategory ? "Guardando…" : category.id ? "Guardar categoría" : "Añadir categoría"}</button>{category.id && <button type="button" className="chip" disabled={savingCategory} onClick={() => setCategory(emptyCategory)}>Cancelar</button>}</div>
             </form>
             <div className="categoryAdminList">{categories.map(item => <article className="card pad row spread" key={item.id}><div><b>{item.icon} {item.name}</b><p className="muted">{item.slug} · orden {item.sort_order}</p></div><button className="chip" onClick={() => setCategory({ id: item.id, slug: item.slug, name: item.name, icon: item.icon ?? "📦", sort_order: item.sort_order })}>Editar</button></article>)}</div>
           </section>

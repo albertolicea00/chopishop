@@ -10,7 +10,7 @@ The repository contains three independent Next.js apps and one shared UI workspa
 | `chopishop-admin` | `admin/web` | `https://chopishop-admin.vercel.app` | Seller listing and store management |
 | `chopishop-console` | `control/web` | `https://chopishop-console.vercel.app` | Chopi shop operations and moderation |
 
-All three projects use their listed Root Directory, include source files outside that directory for `shared/ui`, use Node.js 26, and build with `npm install` / `npm run build`. The two new projects have no production deployment yet; their `vercel.app` URLs become active after their first production deployment. The existing store deployment remains live until its next deployment applies the new `store/web` root.
+Configure each project with its listed Root Directory, allow source files outside that directory so the app can compile `shared/ui`, and use the root npm workspace lockfile. Use Node.js 26 and build with `npm install` / `npm run build`. The project-specific `vercel.app` URL becomes active after that project has its first production deployment.
 
 Vercel's Git integration deploys pushes to the connected `main` branch; a local commit alone does not deploy. Vercel's monorepo detection skips apps unaffected by a change when npm workspace dependencies are declared. A change to `shared/ui` is a dependency of all three apps and should rebuild all three. No GitHub Actions workflow is needed. See [Vercel monorepo deployment behavior](https://vercel.com/docs/monorepos).
 
@@ -32,6 +32,15 @@ Do not add a Supabase service-role key to browser variables.
 ## Supabase Auth and OAuth
 
 The hosted project is `chopishop` (`kdgwdqkkssltekrrtwhp`) in `us-east-1`. Apply versioned migrations only after reviewing the dry run. The production database is at migration `202612090008`; never target `Link X Link`.
+
+As checked on 2026-12-14, migrations `202612090009_protect_marketplace_metrics.sql` and `202612090010_seeded_listing_sellers.sql` are pending in production. The storefront and control UI include features that depend on these changes, so the seeded-content importer and the latest metric protections are not ready in production until an operator reviews and applies them. The repository also contains `202612140001_scope_imported_seller_media.sql` and `202612140002_validate_report_targets.sql`; both must be reviewed and applied after `010` to scope imported-media cleanup and validate report targets. Check the target and pending migrations with read-only commands first:
+
+```bash
+supabase migration list --remote
+supabase db push --dry-run --remote
+```
+
+After reviewing the SQL and dry-run output, apply the migrations with `supabase db push --remote`, then confirm that the remote migration list is up to date. Keep the target on `chopishop` (`kdgwdqkkssltekrrtwhp`).
 
 Keep Supabase Auth **Site URL** at `https://chopishop.vercel.app`. The hosted project's Auth redirect allowlist now includes:
 

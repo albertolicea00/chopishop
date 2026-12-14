@@ -20,13 +20,13 @@
 
 ## Security and lifecycle
 
-Tables use RLS. Public reads are limited by their policies; owner writes require `auth.uid()` ownership. Profile role, verification, and reputation fields are protected from browser-side escalation. Storage bucket `chopi-media` is public-read and authenticated uploads are constrained to the caller's UUID folder. Admin deletion for seeded media is limited to objects whose listing ID belongs to a seeded listing.
+Tables use RLS. Public reads are limited by their policies; owner writes require `auth.uid()` ownership. Report inserts must target an existing profile or a public active/sold listing. Profile role, verification, and reputation fields are protected from browser-side escalation. Storage bucket `chopi-media` is public-read and authenticated uploads are constrained to the caller's UUID folder. Admin deletion for seeded media is limited to seeded listing objects or imported seller media inside the matching `imported_sellers/<seller_id>/` folder.
 
 Auth triggers create profiles. Other triggers maintain follower and review aggregates. RPCs increment listing views and WhatsApp contacts while writing private daily activity events. A security-definer `is_admin()` helper keeps RLS policies from recursively querying profiles.
 
 ## Migrations
 
-Create a new timestamped SQL file under `supabase/migrations/` for every schema change. Do not rewrite migrations after they have been applied. Production is at migration `202612090008`; `202612090009_protect_marketplace_metrics.sql` and `202612090010_seeded_listing_sellers.sql` are pending. The initial schema is `202612090001_schema.sql`; category seed values are also included there so production receives them through `supabase db push`. `supabase/seed.sql` supports local development.
+Create a new timestamped SQL file under `supabase/migrations/` for every schema change. Do not rewrite migrations after they have been applied. Production is at migration `202612090008`; `202612090009_protect_marketplace_metrics.sql` and `202612090010_seeded_listing_sellers.sql` are pending. The local `202612140001_scope_imported_seller_media.sql` and `202612140002_validate_report_targets.sql` migrations follow `010` and must be reviewed before production use. The initial schema is `202612090001_schema.sql`; category seed values are also included there so production receives them through `supabase db push`. `supabase/seed.sql` supports local development.
 
 Profile reputation aggregates and listing engagement counters are database-managed. Owners cannot write those fields directly; favorite triggers and the authorized listing RPCs maintain them. A seeded listing has `is_seeded = true`, a unique stable `source_ref`, a null Auth-backed `seller_id`, and an `imported_seller_id` pointing to a display-only seller profile. It is kept separate from real accounts and can be selected for later cleanup by its flag.
 `supabase/config.toml` is the tracked portable CLI configuration. The installed current CLI also generates a machine-local `config.jsonc`; it is ignored to avoid committing generated provider-secret templates.

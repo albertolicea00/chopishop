@@ -14,6 +14,7 @@ Each array item has a `seller` object and the listing fields shown by the form's
 - Use an existing `categories.id` and valid Cuba province and municipality values.
 - Store image variants in the normal `images` JSON shape (`thumb_url` and `full_url`). Empty image arrays are allowed.
 - Use HTTPS image, avatar, and cover URLs.
+- If an imported avatar or cover uses `chopi-media` storage and should be deleted with its profile, store it under `imported_sellers/<imported_seller_id>/`. The cleanup deliberately leaves external media and files in real sellers' folders alone.
 - Keep prices, condition, stock, and contact details accurate to the original announcement.
 
 The database enforces this source pairing: real listings require an Auth-backed seller and no imported seller; seeded listings require an imported seller and no Auth-backed seller. The admin RLS policy is required to create imported seller and seeded listing rows.

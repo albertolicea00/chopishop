@@ -51,7 +51,7 @@ Temporary launch content uses `listings.is_seeded` and display-only rows in `imp
 
 ## ☁️ Deployment
 
-The intended Vercel projects are `chopishop` (`store/web`), `chopishop-admin` (`admin/web`), and `chopishop-console` (`control/web`). The existing Vercel project still needs its root changed from `frontend/` to `store/web`; the other two projects and dashboard settings have not been created. See [Deployment guide](./docs/deployment.md). The public source repository is [albertolicea00/chopishop](https://github.com/albertolicea00/chopishop).
+The three Vercel projects use `store/web`, `admin/web`, and `control/web` as their roots. Vercel deploys connected commits pushed to `main`; local commits do not deploy. See the [Deployment guide](./docs/deployment.md) for project URLs and environment settings. The public source repository is [albertolicea00/chopishop](https://github.com/albertolicea00/chopishop).
 
 See [Deployment guide](./docs/deployment.md) for the release process and environment setup.
 
