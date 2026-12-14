@@ -22,22 +22,28 @@ export default function EditListing() {
 
   useEffect(() => {
     async function load() {
-      const supabase = createClient();
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) { router.replace(`/login?next=${encodeURIComponent(`/dashboard/listings/${id}/edit`)}`); return; }
-      const [listingResult, categoryResult] = await Promise.all([
-        supabase.from("listings").select("title,description,price,currency,category_id,condition,province,municipality,delivery_available,is_negotiable,stock").eq("id", id).eq("seller_id", user.id).maybeSingle(),
-        supabase.from("categories").select("id,name").order("sort_order"),
-      ]);
-      if (listingResult.error || !listingResult.data) setError("No encontramos este anuncio en tu inventario.");
-      else {
-        const listing = listingResult.data;
-        const province = listing.province in CUBA_LOCATIONS ? listing.province as keyof typeof CUBA_LOCATIONS : "La Habana";
-        setDraft({ title: listing.title, description: listing.description ?? "", price: String(listing.price), currency: listing.currency, category_id: listing.category_id ? String(listing.category_id) : "", condition: listing.condition, province, municipality: (CUBA_LOCATIONS[province] as readonly string[]).includes(String(listing.municipality)) ? listing.municipality : CUBA_LOCATIONS[province][0], delivery_available: listing.delivery_available, is_negotiable: listing.is_negotiable, stock: String(listing.stock) });
+      try {
+        const supabase = createClient();
+        const { data: { user }, error: authError } = await supabase.auth.getUser();
+        if (authError) throw authError;
+        if (!user) { router.replace(`/login?next=${encodeURIComponent(`/dashboard/listings/${id}/edit`)}`); return; }
+        const [listingResult, categoryResult] = await Promise.all([
+          supabase.from("listings").select("title,description,price,currency,category_id,condition,province,municipality,delivery_available,is_negotiable,stock").eq("id", id).eq("seller_id", user.id).maybeSingle(),
+          supabase.from("categories").select("id,name").order("sort_order"),
+        ]);
+        if (listingResult.error || !listingResult.data) setError("No encontramos este anuncio en tu inventario.");
+        else {
+          const listing = listingResult.data;
+          const province = listing.province in CUBA_LOCATIONS ? listing.province as keyof typeof CUBA_LOCATIONS : "La Habana";
+          setDraft({ title: listing.title, description: listing.description ?? "", price: String(listing.price), currency: listing.currency, category_id: listing.category_id ? String(listing.category_id) : "", condition: listing.condition, province, municipality: (CUBA_LOCATIONS[province] as readonly string[]).includes(String(listing.municipality)) ? listing.municipality : CUBA_LOCATIONS[province][0], delivery_available: listing.delivery_available, is_negotiable: listing.is_negotiable, stock: String(listing.stock) });
+        }
+        if (categoryResult.error) setError("No pudimos cargar las categorías.");
+        setCategories(categoryResult.data ?? []);
+      } catch {
+        setError("No pudimos cargar el anuncio. Comprueba tu conexión e inténtalo otra vez.");
+      } finally {
+        setLoading(false);
       }
-      if (categoryResult.error) setError("No pudimos cargar las categorías.");
-      setCategories(categoryResult.data ?? []);
-      setLoading(false);
     }
     void load();
   }, [id, router]);
@@ -46,11 +52,21 @@ export default function EditListing() {
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setSaving(true); setError("");
-    const price = Number(draft.price), stock = Number(draft.stock);
-    if (!Number.isFinite(price) || price < 0 || !Number.isInteger(stock) || stock < 0) { setError("Revisa el precio y las unidades disponibles."); setSaving(false); return; }
-    const { error: updateError } = await createClient().from("listings").update({ title: draft.title.trim(), description: draft.description.trim(), price, currency: draft.currency, category_id: draft.category_id ? Number(draft.category_id) : null, condition: draft.condition, province: draft.province, municipality: draft.municipality, delivery_available: draft.delivery_available, is_negotiable: draft.is_negotiable, stock }).eq("id", id);
-    if (updateError) { setError(updateError.message); setSaving(false); return; }
-    router.replace("/dashboard/listings"); router.refresh();
+    try {
+      const price = Number(draft.price), stock = Number(draft.stock);
+      if (!Number.isFinite(price) || price < 0 || !Number.isInteger(stock) || stock < 0) {
+        setError("Revisa el precio y las unidades disponibles.");
+        return;
+      }
+      const { error: updateError } = await createClient().from("listings").update({ title: draft.title.trim(), description: draft.description.trim(), price, currency: draft.currency, category_id: draft.category_id ? Number(draft.category_id) : null, condition: draft.condition, province: draft.province, municipality: draft.municipality, delivery_available: draft.delivery_available, is_negotiable: draft.is_negotiable, stock }).eq("id", id);
+      if (updateError) throw updateError;
+      router.replace("/dashboard/listings");
+      router.refresh();
+    } catch {
+      setError("No pudimos guardar el anuncio. Comprueba tu conexión e inténtalo otra vez.");
+    } finally {
+      setSaving(false);
+    }
   }
 
   return <><Topbar/><main className="shell formShell"><Link href="/dashboard/listings">← Volver al inventario</Link><span className="eyebrow">EDITA TU PUBLICACIÓN</span><h1>Actualiza el anuncio</h1>{loading ? <p>Cargando anuncio…</p> : error && !draft.title ? <p className="formError" role="alert">{error}</p> : <form className="card formCard" onSubmit={event => void save(event)}>

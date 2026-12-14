@@ -94,8 +94,17 @@ export default function NewListing() {
     setProcessing(true);
     setError("");
     const supabase = createClient();
-    const { data: { user }, error: authError } = await supabase.auth.getUser();
-    if (authError || !user) {
+    let userId: string | null = null;
+    try {
+      const result = await supabase.auth.getUser();
+      if (result.error) throw result.error;
+      userId = result.data.user?.id ?? null;
+    } catch {
+      setError("No pudimos verificar tu sesión. Comprueba tu conexión e inténtalo otra vez.");
+      setProcessing(false);
+      return;
+    }
+    if (!userId) {
       router.push("/login?next=/dashboard/listings/new");
       setProcessing(false);
       return;
@@ -114,8 +123,8 @@ export default function NewListing() {
     try {
       for (let index = 0; index < images.length; index += 1) {
         const image = images[index];
-        const thumbPath = `${user.id}/${listingId}/${index}-thumb.webp`;
-        const fullPath = `${user.id}/${listingId}/${index}-full.webp`;
+        const thumbPath = `${userId}/${listingId}/${index}-thumb.webp`;
+        const fullPath = `${userId}/${listingId}/${index}-full.webp`;
         const [thumbResult, fullResult] = await Promise.allSettled([
           supabase.storage.from("chopi-media").upload(thumbPath, image.thumb, { contentType: "image/webp" }),
           supabase.storage.from("chopi-media").upload(fullPath, image.full, { contentType: "image/webp" }),
@@ -134,7 +143,7 @@ export default function NewListing() {
 
       const { error: insertError } = await supabase.from("listings").insert({
         id: listingId,
-        seller_id: user.id,
+        seller_id: userId,
         category_id: category.id,
         title: title.trim(),
         description: description.trim(),
@@ -156,8 +165,17 @@ export default function NewListing() {
       router.replace("/dashboard/listings");
       router.refresh();
     } catch (cause) {
-      if (uploadedPaths.length) await supabase.storage.from("chopi-media").remove(uploadedPaths);
-      setError(cause instanceof Error ? cause.message : "No se pudo publicar el anuncio.");
+      let cleanupFailed = false;
+      if (uploadedPaths.length) {
+        try {
+          const { error: cleanupError } = await supabase.storage.from("chopi-media").remove(uploadedPaths);
+          cleanupFailed = Boolean(cleanupError);
+        } catch {
+          cleanupFailed = true;
+        }
+      }
+      const message = cause instanceof Error ? cause.message : "No se pudo publicar el anuncio.";
+      setError(cleanupFailed ? `${message} Algunas fotos temporales no pudieron limpiarse.` : message);
       setProcessing(false);
     }
   }

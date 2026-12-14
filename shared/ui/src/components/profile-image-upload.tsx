@@ -23,9 +23,11 @@ export default function ProfileImageUpload({ kind, value, onChange }: ProfileIma
     setError("");
     let previewUrl = "";
     let uploadedPath = "";
+    let profileUpdated = false;
     try {
       const supabase = createClient();
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user }, error: authError } = await supabase.auth.getUser();
+      if (authError) throw authError;
       if (!user) throw new Error("Inicia sesión para cambiar tu imagen.");
 
       const image = await compressImage(file);
@@ -45,18 +47,33 @@ export default function ProfileImageUpload({ kind, value, onChange }: ProfileIma
         .eq("id", user.id);
       if (profileError) throw profileError;
 
+      profileUpdated = true;
       onChange(url);
       const publicPrefix = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/chopi-media/${user.id}/`;
       const previousUrl = value.split("?")[0];
       if (previousUrl.startsWith(publicPrefix)) {
         const previousPath = decodeURIComponent(previousUrl.slice(publicPrefix.length));
         if (previousPath && previousPath !== uploadedPath) {
-          await supabase.storage.from("chopi-media").remove([previousPath]);
+          try {
+            const { error: removeError } = await supabase.storage.from("chopi-media").remove([previousPath]);
+            if (removeError) setError("La imagen se actualizó, pero no pudimos retirar la anterior del almacenamiento.");
+          } catch {
+            setError("La imagen se actualizó, pero no pudimos retirar la anterior del almacenamiento.");
+          }
         }
       }
     } catch (cause) {
-      if (uploadedPath) await createClient().storage.from("chopi-media").remove([uploadedPath]);
-      setError(cause instanceof Error ? cause.message : "No se pudo subir la imagen.");
+      let cleanupFailed = false;
+      if (uploadedPath && !profileUpdated) {
+        try {
+          const { error: removeError } = await createClient().storage.from("chopi-media").remove([uploadedPath]);
+          cleanupFailed = Boolean(removeError);
+        } catch {
+          cleanupFailed = true;
+        }
+      }
+      const message = cause instanceof Error ? cause.message : "No se pudo subir la imagen.";
+      setError(cleanupFailed ? `${message} La foto temporal no pudo limpiarse.` : message);
     } finally {
       if (previewUrl) URL.revokeObjectURL(previewUrl);
       setUploading(false);

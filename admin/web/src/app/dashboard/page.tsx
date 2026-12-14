@@ -5,11 +5,10 @@ import Link from "next/link";
 import Topbar from "@chopi/shared/components/topbar";
 import BottomNav from "@chopi/shared/components/bottom-nav";
 import { createClient } from "@chopi/shared/lib/supabase/client";
-import { getSellerListings } from "@chopi/shared/lib/listings";
-import type { Product } from "@chopi/shared/lib/product";
 
 type ActivityEvent = { event_type: "view" | "whatsapp"; created_at: string };
 type ActivityDay = { key: string; label: string; views: number; contacts: number };
+type DashboardListing = { id: string; title: string; status: "active" | "paused" | "sold"; views: number; leads: number; favorites: number };
 
 function getDayKey(date: Date): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
@@ -39,7 +38,7 @@ function createActivityDays(events: ActivityEvent[]): ActivityDay[] {
 }
 
 export default function Dashboard() {
-  const [products, setProducts] = useState<Product[]>([]);
+  const [products, setProducts] = useState<DashboardListing[]>([]);
   const [activity, setActivity] = useState<ActivityDay[]>([]);
   const [displayName, setDisplayName] = useState("tu tienda");
   const [loading, setLoading] = useState(true);
@@ -58,13 +57,20 @@ export default function Dashboard() {
       start.setDate(start.getDate() - 6);
       const [profileResult, listings, eventResult] = await Promise.all([
         supabase.from("profiles").select("display_name").eq("id", user.id).maybeSingle(),
-        getSellerListings(user.id),
+        supabase.from("listings").select("id,title,status,views_count,whatsapp_clicks,favorites_count").eq("seller_id", user.id),
         supabase.from("listing_events").select("event_type,created_at").eq("seller_id", user.id).gte("created_at", start.toISOString()),
       ]);
 
-      if (profileResult.error || eventResult.error) setError("No pudimos cargar todas las métricas recientes.");
+      if (profileResult.error || listings.error || eventResult.error) setError("No pudimos cargar todas las métricas recientes.");
       setDisplayName(profileResult.data?.display_name || "tu tienda");
-      setProducts(listings);
+      setProducts((listings.data ?? []).map(listing => ({
+        id: listing.id,
+        title: listing.title,
+        status: listing.status,
+        views: listing.views_count,
+        leads: listing.whatsapp_clicks,
+        favorites: listing.favorites_count,
+      })));
       setActivity(createActivityDays((eventResult.data ?? []) as ActivityEvent[]));
     } catch {
       setError("No pudimos cargar el panel. Comprueba tu conexión e inténtalo otra vez.");

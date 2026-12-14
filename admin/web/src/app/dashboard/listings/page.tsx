@@ -139,7 +139,7 @@ export default function Inventory() {
           <Link className="lime" href="/dashboard/listings/new">＋ Subir anuncio</Link>
         </div>
         <div className="row">{filters.map(value => <button className={`chip ${filter === value ? "active" : ""}`} onClick={() => setFilter(value)} key={value}>{value}</button>)}</div>
-        {error && <p className="formError" role="alert">{error}{!loading && !products.length && <button className="chip" onClick={() => void load()}>Reintentar</button>}</p>}
+        {error && <p className="formError" role="alert">{error}</p>}
         {loading ? <p>Cargando tus anuncios…</p> : filtered.length ? (
           <section className="section">{filtered.map(item => <article className="card inventoryRow" key={item.id}>
             <div className="miniPhoto">{lowData ? <span className="dataSaverLabel">Ahorro</span> : item.photos?.[0] ? <img src={item.photos[0]} alt="" loading="lazy" /> : item.icon}</div>
@@ -154,7 +154,8 @@ export default function Inventory() {
               <Link className="chip" href={`${getAppUrl("store")}/p/${item.id}`}>Ver</Link>
             </div>
           </article>)}</section>
-        ) : <article className="card pad"><h2>Aún no tienes anuncios</h2><p>Publica tu primer producto para aparecer en el feed.</p><Link className="lime" href="/dashboard/listings/new">Publicar anuncio</Link></article>}
+        ) : error ? <article className="card pad"><h2>No pudimos cargar tu inventario</h2><button className="chip" onClick={() => void load()}>Reintentar</button></article>
+          : <article className="card pad"><h2>Aún no tienes anuncios</h2><p>Publica tu primer producto para aparecer en el feed.</p><Link className="lime" href="/dashboard/listings/new">Publicar anuncio</Link></article>}
       </main>
       <BottomNav />
     </>
