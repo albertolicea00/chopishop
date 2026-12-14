@@ -5,7 +5,7 @@ import Link from "next/link";
 import Topbar from "@chopi/shared/components/topbar";
 import BottomNav from "@chopi/shared/components/bottom-nav";
 import { createClient } from "@chopi/shared/lib/supabase/client";
-import { getSellerListings } from "@chopi/shared/lib/listings";
+import { getSellerInventoryPage, INVENTORY_PAGE_SIZE } from "@chopi/shared/lib/listings";
 import type { Product } from "@chopi/shared/lib/product";
 import { money } from "@chopi/shared/lib/formatters";
 import { useDataSaver } from "@chopi/shared/hooks/use-data-saver";
@@ -26,6 +26,8 @@ function getListingMediaPaths(item: Product, userId: string) {
 export default function Inventory() {
   const lowData = useDataSaver();
   const [products, setProducts] = useState<Product[]>([]);
+  const [hasMore, setHasMore] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [filter, setFilter] = useState<InventoryFilter>("Todos");
   const [loading, setLoading] = useState(true);
   const [busyListingId, setBusyListingId] = useState("");
@@ -40,9 +42,12 @@ export default function Inventory() {
       if (authError) throw authError;
       if (!user) {
         setProducts([]);
+        setHasMore(false);
         return;
       }
-      setProducts(await getSellerListings(user.id));
+      const page = await getSellerInventoryPage(user.id);
+      setProducts(page.products);
+      setHasMore(page.hasMore);
     } catch {
       setError("No se pudo cargar tu inventario. Comprueba tu conexión e inténtalo otra vez.");
     } finally {
@@ -52,13 +57,31 @@ export default function Inventory() {
 
   useEffect(() => { void load(); }, [load]);
 
+  async function loadMore() {
+    if (loadingMore || !hasMore) return;
+    setLoadingMore(true);
+    setError("");
+    try {
+      const { data: { user }, error: authError } = await createClient().auth.getUser();
+      if (authError) throw authError;
+      if (!user) throw new Error("No seller session.");
+      const page = await getSellerInventoryPage(user.id, products.length, INVENTORY_PAGE_SIZE);
+      setProducts(currentProducts => [...currentProducts, ...page.products]);
+      setHasMore(page.hasMore);
+    } catch {
+      setError("No se pudieron cargar más anuncios. Comprueba tu conexión e inténtalo otra vez.");
+    } finally {
+      setLoadingMore(false);
+    }
+  }
+
   async function updateListing(id: string, values: Record<string, unknown>) {
     setBusyListingId(id);
     setError("");
     try {
       const { error: updateError } = await createClient().from("listings").update(values).eq("id", id);
       if (updateError) throw updateError;
-      await load();
+      setProducts(current => current.map(item => item.id === id ? { ...item, ...values } as Product : item));
     } catch {
       setError("No se pudo actualizar el anuncio. Inténtalo otra vez.");
     } finally {
@@ -76,7 +99,7 @@ export default function Inventory() {
         setError("Este anuncio solo puede subirse una vez cada 24 horas.");
         return;
       }
-      await load();
+      // Bumping does not change the inventory order, which uses creation time.
     } catch {
       setError("No se pudo subir el anuncio. Inténtalo otra vez.");
     } finally {
@@ -102,7 +125,7 @@ export default function Inventory() {
           return;
         }
       }
-      await load();
+      setProducts(current => current.filter(listing => listing.id !== item.id));
     } catch {
       setError("No se pudo eliminar el anuncio. Inténtalo otra vez.");
     } finally {
@@ -154,8 +177,10 @@ export default function Inventory() {
               <Link className="chip" href={`${getAppUrl("store")}/p/${item.id}`}>Ver</Link>
             </div>
           </article>)}</section>
-        ) : error ? <article className="card pad"><h2>No pudimos cargar tu inventario</h2><button className="chip" onClick={() => void load()}>Reintentar</button></article>
-          : <article className="card pad"><h2>Aún no tienes anuncios</h2><p>Publica tu primer producto para aparecer en el feed.</p><Link className="lime" href="/dashboard/listings/new">Publicar anuncio</Link></article>}
+        ) : error && products.length === 0 ? <article className="card pad"><h2>No pudimos cargar tu inventario</h2><button className="chip" onClick={() => void load()}>Reintentar</button></article>
+          : products.length === 0 ? <article className="card pad"><h2>Aún no tienes anuncios</h2><p>Publica tu primer producto para aparecer en el feed.</p><Link className="lime" href="/dashboard/listings/new">Publicar anuncio</Link></article>
+            : <article className="card pad"><h2>No hay anuncios en esta sección</h2><p>Prueba otro filtro o carga más anuncios.</p></article>}
+        {!loading && hasMore && <button className="chip" disabled={loadingMore} onClick={() => void loadMore()}>{loadingMore ? "Cargando anuncios…" : `Cargar más anuncios (${products.length})`}</button>}
       </main>
       <BottomNav />
     </>
