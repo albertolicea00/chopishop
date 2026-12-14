@@ -14,7 +14,7 @@
 - `listings`: UUID-keyed products with price, location, status, media metadata, and engagement counters.
 - `follows` and `favorites`: social graph and saved listings.
 - `reviews`: one review per reviewer/seller pair.
-- `reports`: moderation queue with one report per user and target.
+- `reports`: moderation queue with one report per user and target. Pending reports are indexed by creation time and ID for stable, bounded admin pagination.
 - `listing_events`: private seller activity for views and WhatsApp contacts.
 - `imported_sellers`: public display profiles for temporary seeded listings; these rows are not Auth accounts.
 
@@ -26,7 +26,7 @@ Auth triggers create profiles. Other triggers maintain follower and review aggre
 
 ## Migrations
 
-Create a new timestamped SQL file under `supabase/migrations/` for every schema change. Do not rewrite migrations after they have been applied. Production is at migration `202612090008`; `202612090009_protect_marketplace_metrics.sql` and `202612090010_seeded_listing_sellers.sql` are pending. The local `202612140001_scope_imported_seller_media.sql` and `202612140002_validate_report_targets.sql` migrations follow `010` and must be reviewed before production use. The initial schema is `202612090001_schema.sql`; category seed values are also included there so production receives them through `supabase db push`. `supabase/seed.sql` supports local development.
+Create a new timestamped SQL file under `supabase/migrations/` for every schema change. Do not rewrite migrations after they have been applied. As checked on 2026-12-14, production is at migration `202612090008`; migrations `202612090009_protect_marketplace_metrics.sql`, `202612090010_seeded_listing_sellers.sql`, `202612140001_scope_imported_seller_media.sql`, `202612140002_validate_report_targets.sql`, and `202612140003_index_pending_reports.sql` are pending review and application. The initial schema is `202612090001_schema.sql`; category seed values are also included there so production receives them through `supabase db push`. `supabase/seed.sql` supports local development.
 
 Profile reputation aggregates and listing engagement counters are database-managed. Owners cannot write those fields directly; favorite triggers and the authorized listing RPCs maintain them. A seeded listing has `is_seeded = true`, a unique stable `source_ref`, a null Auth-backed `seller_id`, and an `imported_seller_id` pointing to a display-only seller profile. It is kept separate from real accounts and can be selected for later cleanup by its flag.
 `supabase/config.toml` is the tracked portable CLI configuration. The installed current CLI also generates a machine-local `config.jsonc`; it is ignored to avoid committing generated provider-secret templates.

@@ -33,7 +33,7 @@ Do not add a Supabase service-role key to browser variables.
 
 The hosted project is `chopishop` (`kdgwdqkkssltekrrtwhp`) in `us-east-1`. Apply versioned migrations only after reviewing the dry run. The production database is at migration `202612090008`; never target `Link X Link`.
 
-As checked on 2026-12-14, migrations `202612090009_protect_marketplace_metrics.sql` and `202612090010_seeded_listing_sellers.sql` are pending in production. The storefront and control UI include features that depend on these changes, so the seeded-content importer and the latest metric protections are not ready in production until an operator reviews and applies them. The repository also contains `202612140001_scope_imported_seller_media.sql` and `202612140002_validate_report_targets.sql`; both must be reviewed and applied after `010` to scope imported-media cleanup and validate report targets. Check the target and pending migrations with read-only commands first:
+As checked on 2026-12-14, migrations `202612090009_protect_marketplace_metrics.sql`, `202612090010_seeded_listing_sellers.sql`, `202612140001_scope_imported_seller_media.sql`, `202612140002_validate_report_targets.sql`, and `202612140003_index_pending_reports.sql` are pending in production. The storefront and control UI include features that depend on some of these changes, so review the pending SQL before applying it. Check the target and pending migrations with read-only commands first:
 
 ```bash
 supabase migration list --remote

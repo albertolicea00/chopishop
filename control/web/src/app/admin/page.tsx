@@ -20,6 +20,7 @@ type CategoryDraft = { id?: number; slug: string; name: string; icon: string; so
 type SeededListingMedia = { id: string; images: { thumb_url?: unknown; full_url?: unknown }[] | null };
 type ImportedSellerMedia = { id: string; avatar_url: string | null; cover_url: string | null };
 const emptyCategory: CategoryDraft = { slug: "", name: "", icon: "📦", sort_order: 0 };
+const PAGE_SIZE = 50;
 
 function getSeededMediaPaths(listings: SeededListingMedia[]) {
   const storageUrl = new URL(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/chopi-media/`);
@@ -68,10 +69,13 @@ export default function Admin() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [category, setCategory] = useState<CategoryDraft>(emptyCategory);
   const [listingCount, setListingCount] = useState(0);
+  const [pendingReportCount, setPendingReportCount] = useState(0);
   const [verifiedSellerCount, setVerifiedSellerCount] = useState(0);
   const [seededListingCount, setSeededListingCount] = useState(0);
   const [importedSellerCount, setImportedSellerCount] = useState(0);
   const [hasMoreSellers, setHasMoreSellers] = useState(false);
+  const [hasMoreReports, setHasMoreReports] = useState(false);
+  const [loadingReports, setLoadingReports] = useState(false);
   const [loadingSellers, setLoadingSellers] = useState(false);
   const [purgingSeeded, setPurgingSeeded] = useState(false);
   const [savingCategory, setSavingCategory] = useState(false);
@@ -85,8 +89,8 @@ export default function Admin() {
     try {
       const supabase = createClient();
       const [reportResult, sellerResult, verifiedSellerResult, listingResult, seededListingResult, importedSellerResult, categoryResult] = await Promise.all([
-        supabase.from("reports").select("id,target_type,target_id,reason,status,created_at").eq("status", "pending").order("created_at", { ascending: false }),
-        supabase.from("profiles").select("id,username,display_name,is_verified").eq("role", "user").order("created_at", { ascending: false }).order("id").range(0, 49),
+        supabase.from("reports").select("id,target_type,target_id,reason,status,created_at", { count: "exact" }).eq("status", "pending").order("created_at", { ascending: false }).order("id").range(0, PAGE_SIZE - 1),
+        supabase.from("profiles").select("id,username,display_name,is_verified").eq("role", "user").order("created_at", { ascending: false }).order("id").range(0, PAGE_SIZE - 1),
         supabase.from("profiles").select("id", { count: "exact", head: true }).eq("role", "user").eq("is_verified", true),
         supabase.from("listings").select("id", { count: "exact", head: true }).eq("status", "active"),
         supabase.from("listings").select("id", { count: "exact", head: true }).eq("is_seeded", true),
@@ -96,8 +100,10 @@ export default function Admin() {
       const requestError = reportResult.error || sellerResult.error || verifiedSellerResult.error || listingResult.error || seededListingResult.error || importedSellerResult.error || categoryResult.error;
       if (requestError) setError("No pudimos cargar todos los datos de moderación. Inténtalo otra vez.");
       setReports(reportResult.data ?? []);
+      setPendingReportCount(reportResult.count ?? 0);
+      setHasMoreReports((reportResult.data?.length ?? 0) === PAGE_SIZE);
       setSellers(sellerResult.data ?? []);
-      setHasMoreSellers((sellerResult.data?.length ?? 0) === 50);
+      setHasMoreSellers((sellerResult.data?.length ?? 0) === PAGE_SIZE);
       setCategories(categoryResult.data ?? []);
       setVerifiedSellerCount(verifiedSellerResult.count ?? 0);
       setListingCount(listingResult.count ?? 0);
@@ -112,6 +118,27 @@ export default function Admin() {
 
   useEffect(() => { void load(); }, [load]);
 
+  async function loadMoreReports() {
+    if (loadingReports || !hasMoreReports) return;
+    setLoadingReports(true);
+    try {
+      const { data, error: reportError } = await createClient().from("reports")
+        .select("id,target_type,target_id,reason,status,created_at")
+        .eq("status", "pending")
+        .order("created_at", { ascending: false })
+        .order("id")
+        .range(reports.length, reports.length + PAGE_SIZE - 1);
+      if (reportError) throw reportError;
+      setReports(current => [...current, ...(data ?? [])]);
+      setHasMoreReports((data?.length ?? 0) === PAGE_SIZE);
+      setError("");
+    } catch {
+      setError("No pudimos cargar más reportes. Comprueba tu conexión e inténtalo otra vez.");
+    } finally {
+      setLoadingReports(false);
+    }
+  }
+
   async function loadMoreSellers() {
     if (loadingSellers || !hasMoreSellers) return;
     setLoadingSellers(true);
@@ -121,10 +148,10 @@ export default function Admin() {
         .eq("role", "user")
         .order("created_at", { ascending: false })
         .order("id")
-        .range(sellers.length, sellers.length + 49);
+        .range(sellers.length, sellers.length + PAGE_SIZE - 1);
       if (sellerError) throw sellerError;
       setSellers(current => [...current, ...(data ?? [])]);
-      setHasMoreSellers((data?.length ?? 0) === 50);
+      setHasMoreSellers((data?.length ?? 0) === PAGE_SIZE);
       setError("");
     } catch {
       setError("No pudimos cargar más vendedores. Comprueba tu conexión e inténtalo otra vez.");
@@ -261,7 +288,7 @@ export default function Admin() {
         {notice && <p role="status">{notice}</p>}
         {loading ? <p>Cargando herramientas de administración…</p> : <>
           <div className="kpis">
-            <article className="card pad"><span className="muted">Reportes pendientes</span><b>{reports.length}</b></article>
+            <article className="card pad"><span className="muted">Reportes pendientes</span><b>{pendingReportCount}</b></article>
             <article className="card pad"><span className="muted">Vendedores verificados</span><b>{verifiedSellerCount}</b></article>
             <article className="card pad"><span className="muted">Anuncios activos</span><b>{listingCount}</b></article>
             <article className="card pad"><span className="muted">Anuncios de arranque</span><b>{seededListingCount}</b><small>marcados para limpieza futura</small></article>
@@ -274,6 +301,7 @@ export default function Admin() {
               <div className="row"><button className="chip" onClick={() => void resolve(report, "dismissed")}>Descartar</button>{report.target_type === "listing" && <button className="lime" onClick={() => void pauseListing(report)}>Pausar anuncio</button>}</div>
             </article>
           )) : <article className="card pad">No hay reportes pendientes.</article>}
+          {hasMoreReports && <button className="chip" disabled={loadingReports} onClick={() => void loadMoreReports()}>{loadingReports ? "Cargando reportes…" : `Cargar más reportes (${reports.length} de ${pendingReportCount})`}</button>}
           <h2>Verificación de vendedores</h2>
           {sellers.map(seller => <article className="card pad row spread" key={seller.id}><div><b>{seller.display_name || seller.username}</b><p className="muted">@{seller.username}</p></div><button className="chip" onClick={() => void toggleVerified(seller)}>{seller.is_verified ? "✓ Verificado · Quitar" : "Aprobar verificación"}</button></article>)}
           {hasMoreSellers && <button className="chip" disabled={loadingSellers} onClick={() => void loadMoreSellers()}>{loadingSellers ? "Cargando vendedores…" : "Cargar más vendedores"}</button>}
