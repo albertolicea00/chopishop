@@ -24,14 +24,19 @@ export default function ResetPassword() {
       setMessage("Las contraseñas no coinciden.");
       return;
     }
-    const { error } = await createClient().auth.updateUser({ password });
-    setLoading(false);
-    if (error) {
-      setMessage(error.message);
-      return;
+    try {
+      const { error } = await createClient().auth.updateUser({ password });
+      if (error) {
+        setMessage(error.message);
+        return;
+      }
+      router.replace("/");
+      router.refresh();
+    } catch {
+      setMessage("No pudimos cambiar la contraseña. Comprueba tu conexión e inténtalo otra vez.");
+    } finally {
+      setLoading(false);
     }
-    router.replace("/");
-    router.refresh();
   }
 
   return <>

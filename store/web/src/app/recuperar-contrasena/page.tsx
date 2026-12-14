@@ -17,11 +17,16 @@ export default function RecoverPassword() {
     setMessage("");
     const data = new FormData(event.currentTarget);
     const email = String(data.get("email")).trim();
-    const { error } = await createClient().auth.resetPasswordForEmail(email, {
-      redirectTo: `${window.location.origin}/auth/callback?next=/restablecer-contrasena`,
-    });
-    setLoading(false);
-    setMessage(error ? error.message : "Si existe una cuenta con ese correo, recibirás un enlace para cambiar la contraseña.");
+    try {
+      const { error } = await createClient().auth.resetPasswordForEmail(email, {
+        redirectTo: `${window.location.origin}/auth/callback?next=/restablecer-contrasena`,
+      });
+      setMessage(error ? error.message : "Si existe una cuenta con ese correo, recibirás un enlace para cambiar la contraseña.");
+    } catch {
+      setMessage("No pudimos enviar el enlace. Comprueba tu conexión e inténtalo otra vez.");
+    } finally {
+      setLoading(false);
+    }
   }
 
   return <>

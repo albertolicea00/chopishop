@@ -21,43 +21,51 @@ export default function Register() {
 
     const data = new FormData(event.currentTarget);
     const email = String(data.get("email")).trim();
-    const supabase = createClient();
-    const { data: authData, error } = await supabase.auth.signUp({
-      email,
-      password: String(data.get("password")),
-      options: {
-        emailRedirectTo: `${getAppUrl("admin")}/auth/callback?next=/dashboard/settings`,
-        data: {
-          username: String(data.get("username")).toLowerCase(),
-          display_name: String(data.get("name")),
+    try {
+      const { data: authData, error } = await createClient().auth.signUp({
+        email,
+        password: String(data.get("password")),
+        options: {
+          emailRedirectTo: `${getAppUrl("admin")}/auth/callback?next=/dashboard/settings`,
+          data: {
+            username: String(data.get("username")).toLowerCase(),
+            display_name: String(data.get("name")),
+          },
         },
-      },
-    });
-
-    setLoading(false);
-    if (error) {
-      setMessage(error.message);
-      return;
+      });
+      if (error) {
+        setMessage(error.message);
+        return;
+      }
+      if (!authData.session) {
+        setPendingEmail(email);
+        setMessage("Revisa tu correo para confirmar la cuenta y activar tu tienda.");
+        return;
+      }
+      window.location.assign(`${getAppUrl("admin")}/login?next=${encodeURIComponent("/dashboard/settings")}`);
+    } catch {
+      setMessage("No pudimos crear la cuenta. Comprueba tu conexión e inténtalo otra vez.");
+    } finally {
+      setLoading(false);
     }
-    if (!authData.session) {
-      setPendingEmail(email);
-      setMessage("Revisa tu correo para confirmar la cuenta y activar tu tienda.");
-      return;
-    }
-    window.location.assign(`${getAppUrl("admin")}/dashboard/settings`);
   }
 
   async function resendConfirmation() {
     if (!pendingEmail || loading) return;
     setLoading(true);
     setMessage("");
-    const { error } = await createClient().auth.resend({
-      type: "signup",
-      email: pendingEmail,
-      options: { emailRedirectTo: `${getAppUrl("admin")}/auth/callback?next=/dashboard/settings` },
-    });
-    setLoading(false);
-    setMessage(error ? error.message : "Si la cuenta necesita confirmación, enviaremos un nuevo enlace.");
+    try {
+      const { error } = await createClient().auth.resend({
+        type: "signup",
+        email: pendingEmail,
+        options: { emailRedirectTo: `${getAppUrl("admin")}/auth/callback?next=/dashboard/settings` },
+      });
+      setMessage(error ? error.message : "Si la cuenta necesita confirmación, enviaremos un nuevo enlace.");
+    } catch {
+      setMessage("No pudimos reenviar el correo. Comprueba tu conexión e inténtalo otra vez.");
+    } finally {
+      setLoading(false);
+    }
   }
 
   return (

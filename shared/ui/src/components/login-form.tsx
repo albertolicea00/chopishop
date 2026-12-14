@@ -39,17 +39,22 @@ export default function LoginForm({ callbackError, nextPath }: LoginFormProps) {
     setLoading(true);
     setMessage("");
     const data = new FormData(event.currentTarget);
-    const { error } = await createClient().auth.signInWithPassword({
-      email: String(data.get("email")),
-      password: String(data.get("password")),
-    });
-    setLoading(false);
-    if (error) {
-      setMessage(error.message);
-      return;
+    try {
+      const { error } = await createClient().auth.signInWithPassword({
+        email: String(data.get("email")),
+        password: String(data.get("password")),
+      });
+      if (error) {
+        setMessage(error.message);
+        return;
+      }
+      router.replace(destination);
+      router.refresh();
+    } catch {
+      setMessage("No pudimos iniciar sesión. Comprueba tu conexión e inténtalo otra vez.");
+    } finally {
+      setLoading(false);
     }
-    router.replace(destination);
-    router.refresh();
   }
 
   return (

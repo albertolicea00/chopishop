@@ -21,24 +21,27 @@ export default function GoogleSignInButton({ nextPath }: GoogleSignInButtonProps
   async function signIn() {
     setLoading(true);
     setMessage("");
-    const app = process.env.NEXT_PUBLIC_CHOPI_APP;
-    const fallback = app === "admin" ? "/dashboard" : app === "control" ? "/admin" : "/";
-    const destination = getSafeDestination(nextPath, fallback);
-    const callbackOrigin = destination.startsWith("/dashboard") ? getAppUrl("admin") : window.location.origin;
-    const redirectTo = new URL("/auth/callback", callbackOrigin);
-    redirectTo.searchParams.set("next", destination);
+    try {
+      const app = process.env.NEXT_PUBLIC_CHOPI_APP;
+      const fallback = app === "admin" ? "/dashboard" : app === "control" ? "/admin" : "/";
+      const destination = getSafeDestination(nextPath, fallback);
+      const callbackOrigin = destination.startsWith("/dashboard") ? getAppUrl("admin") : window.location.origin;
+      const redirectTo = new URL("/auth/callback", callbackOrigin);
+      redirectTo.searchParams.set("next", destination);
 
-    const { error } = await createClient().auth.signInWithOAuth({
-      provider: "google",
-      options: {
-        redirectTo: redirectTo.toString(),
-        queryParams: { prompt: "select_account" },
-      },
-    });
+      const { error } = await createClient().auth.signInWithOAuth({
+        provider: "google",
+        options: {
+          redirectTo: redirectTo.toString(),
+          queryParams: { prompt: "select_account" },
+        },
+      });
 
-    if (error) {
+      if (error) setMessage("No se pudo iniciar sesión con Google. Inténtalo de nuevo.");
+    } catch {
+      setMessage("No se pudo iniciar sesión con Google. Comprueba tu conexión e inténtalo otra vez.");
+    } finally {
       setLoading(false);
-      setMessage("No se pudo iniciar sesión con Google. Inténtalo de nuevo.");
     }
   }
 
