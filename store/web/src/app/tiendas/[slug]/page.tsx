@@ -30,12 +30,14 @@ export default function ImportedStore() {
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [notFound, setNotFound] = useState(false);
 
   useEffect(() => {
     let active = true;
     async function load() {
       setLoading(true);
       setError("");
+      setNotFound(false);
       setSeller(null);
       setProducts([]);
       try {
@@ -46,12 +48,12 @@ export default function ImportedStore() {
           .maybeSingle();
         if (sellerError) throw sellerError;
         if (!data) {
-          if (active) setError("No encontramos esta tienda importada.");
+          if (active) setNotFound(true);
           return;
         }
+        if (active) setSeller(data);
         const listings = await getImportedSellerListings(data.id);
         if (!active) return;
-        setSeller(data);
         setProducts(listings);
       } catch {
         if (active) setError("No pudimos cargar esta tienda. Comprueba tu conexión e inténtalo otra vez.");
@@ -70,7 +72,7 @@ export default function ImportedStore() {
     <Topbar />
     <main className="shell storePage" style={{ paddingBottom: 90 }}>
       <Link href="/">← Feed</Link>
-      {loading ? <p>Cargando tienda…</p> : !seller ? <section className="marketEmpty"><h1>Tienda no encontrada</h1><p>{error}</p></section> : <>
+      {loading ? <p>Cargando tienda…</p> : !seller ? <section className="marketEmpty"><h1>{notFound ? "Tienda no encontrada" : "No pudimos cargar la tienda"}</h1><p>{notFound ? "No encontramos esta tienda importada." : error}</p></section> : <>
         <section className="storeHero">
           <div className="cover">{!lowData && seller.cover_url && <img src={seller.cover_url} alt="" />}</div>
           <div className="storeInfo">
@@ -84,7 +86,7 @@ export default function ImportedStore() {
         {filtered.length ? <div className="grid">{filtered.map(item => <Link className="card storeProduct" href={`/p/${item.id}`} key={item.id} style={{ color: "inherit", textDecoration: "none" }}>
           <div className="photo">{lowData ? <span className="dataSaverLabel">Ahorro de datos</span> : item.photos?.[0] ? <img className="productThumb" src={item.photos[0]} alt="" loading="lazy" /> : item.icon}</div>
           <div className="pad"><b>{item.title}</b><div className="price">{money(item.price, item.currency)}</div>{item.status === "sold" && <span className="tag">Vendido</span>}</div>
-        </Link>)}</div> : <section className="marketEmpty"><h2>No hay publicaciones con esa búsqueda</h2><p>Prueba otra palabra o vuelve a explorar las ofertas.</p></section>}
+        </Link>)}</div> : error ? <section className="marketEmpty"><h2>No pudimos cargar las publicaciones</h2><p>{error}</p></section> : <section className="marketEmpty"><h2>No hay publicaciones con esa búsqueda</h2><p>Prueba otra palabra o vuelve a explorar las ofertas.</p></section>}
       </>}
     </main>
     <BottomNav />

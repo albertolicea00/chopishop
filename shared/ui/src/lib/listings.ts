@@ -34,7 +34,7 @@ export async function getActiveListings(offset = 0, pageSize = 24): Promise<Prod
   const supabase = createClient();
   const { data, error } = await supabase.from("listings")
     .select(listingSelect)
-    .eq("status", "active").order("bumped_at", { ascending: false }).range(offset, offset + pageSize - 1);
+    .eq("status", "active").order("bumped_at", { ascending: false }).order("id", { ascending: false }).range(offset, offset + pageSize - 1);
   if (error) throw error;
   return ((data ?? []) as unknown as ListingRow[]).map(mapListing);
 }
@@ -42,7 +42,7 @@ export async function getActiveListings(offset = 0, pageSize = 24): Promise<Prod
 export async function getSellerListings(sellerId: string): Promise<Product[]> {
   const { data, error } = await createClient().from("listings")
     .select(listingSelect)
-    .eq("seller_id", sellerId).order("created_at", { ascending: false });
+    .eq("seller_id", sellerId).order("created_at", { ascending: false }).order("id", { ascending: false });
   if (error) throw error;
   return ((data ?? []) as unknown as ListingRow[]).map(mapListing);
 }
@@ -52,7 +52,7 @@ export async function getImportedSellerListings(importedSellerId: string): Promi
     .select(listingSelect)
     .eq("imported_seller_id", importedSellerId)
     .in("status", ["active", "sold"])
-    .order("created_at", { ascending: false });
+    .order("created_at", { ascending: false }).order("id", { ascending: false });
   if (error) throw error;
   return ((data ?? []) as unknown as ListingRow[]).map(mapListing);
 }

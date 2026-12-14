@@ -39,18 +39,25 @@ export default function Store() {
   const [reviews, setReviews] = useState<Review[]>([]);
   const [viewerId, setViewerId] = useState<string | null>(null);
   const [following, setFollowing] = useState(false);
+  const [savingFollow, setSavingFollow] = useState(false);
+  const [submittingReview, setSubmittingReview] = useState(false);
   const [hasReviewed, setHasReviewed] = useState(false);
   const [tab, setTab] = useState<"Activos" | "Vendidos" | "Reseñas">("Activos");
   const [query, setQuery] = useState("");
   const [view, setView] = useState<"grid" | "list">("grid");
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState("");
+  const [notFound, setNotFound] = useState(false);
 
   useEffect(() => {
     let active = true;
     async function load() {
       setLoading(true);
       setMessage("");
+      setNotFound(false);
+      setProfile(null);
+      setProducts([]);
+      setReviews([]);
       setViewerId(null);
       setHasReviewed(false);
       setFollowing(false);
@@ -63,7 +70,7 @@ export default function Store() {
         if (profileError) throw profileError;
         if (!active) return;
         if (!store) {
-          setMessage("No encontramos esta tienda.");
+          setNotFound(true);
           return;
         }
         setProfile(store);
@@ -77,20 +84,27 @@ export default function Store() {
             .order("created_at", { ascending: false }),
         ]);
         if (!active) return;
-        if (reviewResult.error) throw reviewResult.error;
         setProducts(listings);
-        setReviews((reviewResult.data ?? []) as unknown as Review[]);
+        if (reviewResult.error) setMessage("No pudimos cargar las reseñas de esta tienda.");
+        else setReviews((reviewResult.data ?? []) as unknown as Review[]);
 
+        if (userResult.error) {
+          setMessage(current => [current, "No pudimos cargar todas las preferencias de esta tienda."].filter(Boolean).join(" "));
+          return;
+        }
         const user = userResult.data.user;
         setViewerId(user?.id ?? null);
         if (user) {
-          const [{ data: followRow }, { data: priorReview }] = await Promise.all([
+          const [followResult, priorReviewResult] = await Promise.all([
             supabase.from("follows").select("follower_id").eq("follower_id", user.id).eq("following_id", store.id).maybeSingle(),
             supabase.from("reviews").select("id").eq("seller_id", store.id).eq("reviewer_id", user.id).maybeSingle(),
           ]);
           if (!active) return;
-          setFollowing(Boolean(followRow));
-          setHasReviewed(user.id === store.id || Boolean(priorReview));
+          if (followResult.error || priorReviewResult.error) {
+            setMessage(current => [current, "No pudimos cargar todas las preferencias de esta tienda."].filter(Boolean).join(" "));
+          }
+          setFollowing(Boolean(followResult.data));
+          setHasReviewed(user.id === store.id || Boolean(priorReviewResult.data));
         }
       } catch {
         if (active) setMessage("No pudimos cargar esta tienda. Comprueba tu conexión e inténtalo otra vez.");
@@ -107,77 +121,94 @@ export default function Store() {
       && item.title.toLowerCase().includes(query.trim().toLowerCase())), [products, tab, query]);
 
   async function toggleFollow() {
-    if (!profile) return;
-    const supabase = createClient();
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) {
-      router.push(`/login?next=${encodeURIComponent(`/@${username}`)}`);
-      return;
+    if (!profile || savingFollow) return;
+    setSavingFollow(true);
+    setMessage("");
+    try {
+      const supabase = createClient();
+      const { data: { user }, error: authError } = await supabase.auth.getUser();
+      if (authError) throw authError;
+      if (!user) {
+        router.push(`/login?next=${encodeURIComponent(`/@${username}`)}`);
+        return;
+      }
+      const nextFollowing = !following;
+      const result = following
+        ? await supabase.from("follows").delete().eq("follower_id", user.id).eq("following_id", profile.id)
+        : await supabase.from("follows").insert({ follower_id: user.id, following_id: profile.id });
+      if (result.error) throw result.error;
+      setFollowing(nextFollowing);
+      setProfile(currentProfile => currentProfile ? {
+        ...currentProfile,
+        followers_count: Math.max(0, currentProfile.followers_count + (nextFollowing ? 1 : -1)),
+      } : currentProfile);
+    } catch {
+      setMessage("No se pudo actualizar tu lista de tiendas seguidas. Comprueba tu conexión e inténtalo otra vez.");
+    } finally {
+      setSavingFollow(false);
     }
-    const nextFollowing = !following;
-    const result = following
-      ? await supabase.from("follows").delete().eq("follower_id", user.id).eq("following_id", profile.id)
-      : await supabase.from("follows").insert({ follower_id: user.id, following_id: profile.id });
-    if (result.error) {
-      setMessage("No se pudo actualizar tu lista de tiendas seguidas.");
-      return;
-    }
-    setFollowing(nextFollowing);
-    setProfile(currentProfile => currentProfile ? {
-      ...currentProfile,
-      followers_count: Math.max(0, currentProfile.followers_count + (nextFollowing ? 1 : -1)),
-    } : currentProfile);
   }
 
   async function submitReview(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!profile) return;
-    const supabase = createClient();
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) {
-      router.push(`/login?next=${encodeURIComponent(`/@${username}`)}`);
-      return;
-    }
-    if (user.id === profile.id) {
-      setMessage("No puedes dejar una reseña en tu propia tienda.");
+    if (!profile || submittingReview) return;
+    setSubmittingReview(true);
+    setMessage("");
+    try {
+      const supabase = createClient();
+      const { data: { user }, error: authError } = await supabase.auth.getUser();
+      if (authError) throw authError;
+      if (!user) {
+        router.push(`/login?next=${encodeURIComponent(`/@${username}`)}`);
+        return;
+      }
+      if (user.id === profile.id) {
+        setMessage("No puedes dejar una reseña en tu propia tienda.");
+        setHasReviewed(true);
+        return;
+      }
+
+      const form = new FormData(event.currentTarget);
+      const rating = Number(form.get("rating"));
+      const comment = String(form.get("comment") ?? "").trim();
+      const { data, error: reviewError } = await supabase.from("reviews").insert({
+        seller_id: profile.id,
+        reviewer_id: user.id,
+        rating,
+        comment,
+      }).select("id,rating,comment,created_at,reviewer:profiles!reviews_reviewer_id_fkey(username)").single();
+
+      if (reviewError) {
+        if (reviewError.code === "23505") {
+          setMessage("Ya publicaste una reseña para esta tienda.");
+          setHasReviewed(true);
+        } else throw reviewError;
+        return;
+      }
+
+      const reviewCount = profile.reviews_count + 1;
+      const ratingAverage = (Number(profile.rating_avg) * profile.reviews_count + rating) / reviewCount;
+      setProfile(currentProfile => currentProfile ? {
+        ...currentProfile,
+        reviews_count: reviewCount,
+        rating_avg: Math.round(ratingAverage * 10) / 10,
+      } : currentProfile);
+      setReviews(currentReviews => [data as unknown as Review, ...currentReviews]);
       setHasReviewed(true);
-      return;
+      setMessage("Gracias por compartir tu experiencia.");
+      router.refresh();
+    } catch {
+      setMessage("No pudimos publicar tu reseña. Comprueba tu conexión e inténtalo otra vez.");
+    } finally {
+      setSubmittingReview(false);
     }
-
-    const form = new FormData(event.currentTarget);
-    const rating = Number(form.get("rating"));
-    const comment = String(form.get("comment") ?? "").trim();
-    const { data, error: reviewError } = await supabase.from("reviews").insert({
-      seller_id: profile.id,
-      reviewer_id: user.id,
-      rating,
-      comment,
-    }).select("id,rating,comment,created_at,reviewer:profiles!reviews_reviewer_id_fkey(username)").single();
-
-    if (reviewError) {
-      setMessage(reviewError.code === "23505" ? "Ya publicaste una reseña para esta tienda." : "No pudimos publicar tu reseña. Inténtalo otra vez.");
-      if (reviewError.code === "23505") setHasReviewed(true);
-      return;
-    }
-
-    const reviewCount = profile.reviews_count + 1;
-    const ratingAverage = (Number(profile.rating_avg) * profile.reviews_count + rating) / reviewCount;
-    setProfile(currentProfile => currentProfile ? {
-      ...currentProfile,
-      reviews_count: reviewCount,
-      rating_avg: Math.round(ratingAverage * 10) / 10,
-    } : currentProfile);
-    setReviews(currentReviews => [data as unknown as Review, ...currentReviews]);
-    setHasReviewed(true);
-    setMessage("Gracias por compartir tu experiencia.");
-    router.refresh();
   }
 
   return <>
     <Topbar />
     <main className="shell storePage" style={{ paddingBottom: 90 }}>
       <Link href="/">← Feed</Link>
-      {loading ? <p>Cargando tienda…</p> : !profile ? <div className="marketEmpty"><h1>Tienda no encontrada</h1><p>{message}</p></div> : <>
+      {loading ? <p>Cargando tienda…</p> : !profile ? <div className="marketEmpty"><h1>{notFound ? "Tienda no encontrada" : "No pudimos cargar la tienda"}</h1><p>{notFound ? "No encontramos esta tienda." : message}</p></div> : <>
         <section className="storeHero">
           <div className="cover">{!lowData && profile.cover_url && <img src={profile.cover_url} alt="" />}</div>
           <div className="storeInfo">
@@ -204,7 +235,7 @@ export default function Store() {
             <div className="photo">{lowData ? <span className="dataSaverLabel">Ahorro de datos</span> : item.photos?.[0] ? <img className="productThumb" src={item.photos[0]} alt="" loading="lazy" /> : item.icon}</div>
             <div className="pad"><b>{item.title}</b><div className="price">{money(item.price, item.currency)}</div></div>
           </Link>)}
-          {!current.length && <p className="muted">No hay anuncios en esta sección con esa búsqueda.</p>}
+          {!current.length && !message && <p className="muted">No hay anuncios en esta sección con esa búsqueda.</p>}
         </div> : <>
           <h2>Opiniones de la comunidad</h2>
           {reviews.map(review => <article className="card pad review" key={review.id}>
@@ -215,7 +246,7 @@ export default function Store() {
             <h3>Comparte tu experiencia</h3>
             <label>Valoración<select name="rating"><option value="5">5 estrellas</option><option value="4">4 estrellas</option><option value="3">3 estrellas</option><option value="2">2 estrellas</option><option value="1">1 estrella</option></select></label>
             <label>Tu reseña<textarea required name="comment" minLength={8} maxLength={1000} /></label>
-            <button className="lime">Publicar reseña</button>
+            <button className="lime" disabled={submittingReview}>{submittingReview ? "Publicando…" : "Publicar reseña"}</button>
           </form>}
         </>}
       </>}

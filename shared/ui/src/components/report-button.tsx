@@ -20,31 +20,36 @@ export default function ReportButton({ targetId, targetType }: ReportButtonProps
     event.preventDefault();
     setSending(true);
     setMessage("");
-    const supabase = createClient();
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) {
-      router.push(`/login?next=${encodeURIComponent(pathname)}`);
-      setSending(false);
-      return;
-    }
-
     const form = new FormData(event.currentTarget);
     const reason = `${String(form.get("reason"))}: ${String(form.get("details") || "")}`.slice(0, 500);
-    const { error } = await supabase.from("reports").insert({
-      reporter_id: user.id,
-      target_type: targetType,
-      target_id: targetId,
-      reason,
-    });
-    if (error?.code === "23505") {
-      setMessage("Ya reportaste este contenido. El equipo revisará tu aviso.");
-    } else if (error) {
-      setMessage("No pudimos enviar el reporte. Inténtalo de nuevo.");
-    } else {
-      setMessage("Gracias. El equipo de Chopi revisará el reporte.");
-      setOpen(false);
+    try {
+      const supabase = createClient();
+      const { data: { user }, error: authError } = await supabase.auth.getUser();
+      if (authError) throw authError;
+      if (!user) {
+        router.push(`/login?next=${encodeURIComponent(pathname)}`);
+        return;
+      }
+
+      const { error } = await supabase.from("reports").insert({
+        reporter_id: user.id,
+        target_type: targetType,
+        target_id: targetId,
+        reason,
+      });
+      if (error?.code === "23505") {
+        setMessage("Ya reportaste este contenido. El equipo revisará tu aviso.");
+      } else if (error) {
+        setMessage("No pudimos enviar el reporte. Inténtalo de nuevo.");
+      } else {
+        setMessage("Gracias. El equipo de Chopi revisará el reporte.");
+        setOpen(false);
+      }
+    } catch {
+      setMessage("No pudimos enviar el reporte. Comprueba tu conexión e inténtalo de nuevo.");
+    } finally {
+      setSending(false);
     }
-    setSending(false);
   }
 
   return (

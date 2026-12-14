@@ -47,18 +47,26 @@ export default function Favorites() {
   useEffect(() => { void load(); }, [load]);
 
   async function remove(id: string) {
-    const supabase = createClient();
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) {
-      setSignedIn(false);
-      return;
-    }
+    if (busyIds.includes(id)) return;
     setBusyIds(current => [...current, id]);
     setMessage("");
-    const { error } = await supabase.from("favorites").delete().eq("user_id", user.id).eq("listing_id", id);
-    if (error) setMessage("No pudimos quitar ese anuncio de tus favoritos.");
-    else setProducts(current => current.filter(item => item.id !== id));
-    setBusyIds(current => current.filter(itemId => itemId !== id));
+    try {
+      const supabase = createClient();
+      const { data: { user }, error: authError } = await supabase.auth.getUser();
+      if (authError) throw authError;
+      if (!user) {
+        setSignedIn(false);
+        setProducts([]);
+        return;
+      }
+      const { error } = await supabase.from("favorites").delete().eq("user_id", user.id).eq("listing_id", id);
+      if (error) throw error;
+      setProducts(current => current.filter(item => item.id !== id));
+    } catch {
+      setMessage("No pudimos quitar ese anuncio de tus favoritos. Comprueba tu conexión e inténtalo otra vez.");
+    } finally {
+      setBusyIds(current => current.filter(itemId => itemId !== id));
+    }
   }
 
   return <>

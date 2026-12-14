@@ -24,11 +24,19 @@ export default function Detail() {
   const [zoom, setZoom] = useState(false);
   const [favorite, setFavorite] = useState(false);
   const [following, setFollowing] = useState(false);
+  const [savingFavorite, setSavingFavorite] = useState(false);
+  const [savingFollow, setSavingFollow] = useState(false);
   const [error, setError] = useState("");
   const [shareMessage, setShareMessage] = useState("");
 
   useEffect(() => {
     let active = true;
+    setProduct(null);
+    setPhoto(0);
+    setFavorite(false);
+    setFollowing(false);
+    setError("");
+    setShareMessage("");
     async function load() {
       try {
         const supabase = createClient();
@@ -39,15 +47,27 @@ export default function Detail() {
           return;
         }
         setProduct(item);
-        await supabase.rpc("increment_listing_view", { listing_uuid: id });
-        const { data: { user } } = await supabase.auth.getUser();
-        if (!active || !user) return;
+        try {
+          await supabase.rpc("increment_listing_view", { listing_uuid: id });
+        } catch {
+          // View counts are best-effort and must not block listing actions.
+        }
+        const { data: { user }, error: authError } = await supabase.auth.getUser();
+        if (!active) return;
+        if (authError) {
+          setError("No pudimos cargar tus preferencias para este anuncio.");
+          return;
+        }
+        if (!user) return;
         const favoriteRequest = supabase.from("favorites").select("listing_id").eq("user_id", user.id).eq("listing_id", id).maybeSingle();
         const followRequest = item.sellerId
           ? supabase.from("follows").select("following_id").eq("follower_id", user.id).eq("following_id", item.sellerId).maybeSingle()
           : Promise.resolve({ data: null });
         const [saved, followed] = await Promise.all([favoriteRequest, followRequest]);
         if (!active) return;
+        if (saved.error || ("error" in followed && followed.error)) {
+          setError("No pudimos cargar tus favoritos o tiendas seguidas.");
+        }
         setFavorite(Boolean(saved.data));
         setFollowing(Boolean(followed.data));
       } catch {
@@ -59,33 +79,51 @@ export default function Detail() {
   }, [id]);
 
   async function toggleFollow() {
-    if (!product?.sellerId) return;
-    const supabase = createClient();
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) {
-      router.push(`/login?next=${encodeURIComponent(`/p/${id}`)}`);
-      return;
+    if (!product?.sellerId || savingFollow) return;
+    setSavingFollow(true);
+    setError("");
+    try {
+      const supabase = createClient();
+      const { data: { user }, error: authError } = await supabase.auth.getUser();
+      if (authError) throw authError;
+      if (!user) {
+        router.push(`/login?next=${encodeURIComponent(`/p/${id}`)}`);
+        return;
+      }
+      const result = following
+        ? await supabase.from("follows").delete().eq("follower_id", user.id).eq("following_id", product.sellerId)
+        : await supabase.from("follows").insert({ follower_id: user.id, following_id: product.sellerId });
+      if (result.error) throw result.error;
+      setFollowing(!following);
+    } catch {
+      setError("No se pudo actualizar tu lista de tiendas seguidas. Comprueba tu conexión e inténtalo otra vez.");
+    } finally {
+      setSavingFollow(false);
     }
-    const result = following
-      ? await supabase.from("follows").delete().eq("follower_id", user.id).eq("following_id", product.sellerId)
-      : await supabase.from("follows").insert({ follower_id: user.id, following_id: product.sellerId });
-    if (result.error) setError("No se pudo actualizar tu lista de tiendas seguidas.");
-    else setFollowing(!following);
   }
 
   async function toggleSaved() {
-    if (!product) return;
-    const supabase = createClient();
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) {
-      router.push(`/login?next=${encodeURIComponent(`/p/${id}`)}`);
-      return;
+    if (!product || savingFavorite) return;
+    setSavingFavorite(true);
+    setError("");
+    try {
+      const supabase = createClient();
+      const { data: { user }, error: authError } = await supabase.auth.getUser();
+      if (authError) throw authError;
+      if (!user) {
+        router.push(`/login?next=${encodeURIComponent(`/p/${id}`)}`);
+        return;
+      }
+      const result = favorite
+        ? await supabase.from("favorites").delete().eq("user_id", user.id).eq("listing_id", id)
+        : await supabase.from("favorites").insert({ user_id: user.id, listing_id: id });
+      if (result.error) throw result.error;
+      setFavorite(!favorite);
+    } catch {
+      setError("No se pudo actualizar tus anuncios guardados. Comprueba tu conexión e inténtalo otra vez.");
+    } finally {
+      setSavingFavorite(false);
     }
-    const result = favorite
-      ? await supabase.from("favorites").delete().eq("user_id", user.id).eq("listing_id", id)
-      : await supabase.from("favorites").insert({ user_id: user.id, listing_id: id });
-    if (result.error) setError("No se pudo actualizar tus anuncios guardados.");
-    else setFavorite(!favorite);
   }
 
   function contactWhatsApp() {
@@ -93,7 +131,13 @@ export default function Detail() {
     const phone = product.phone.replace(/[^0-9]/g, "");
     if (!phone) return;
     window.open(`https://wa.me/${phone}?text=${encodeURIComponent(`Hola, vi tu anuncio '${product.title}' en Chopi y me interesa`)}`, "_blank", "noopener,noreferrer");
-    void createClient().rpc("increment_whatsapp_click", { listing_uuid: id });
+    void (async () => {
+      try {
+        await createClient().rpc("increment_whatsapp_click", { listing_uuid: id });
+      } catch {
+        // Counting a contact click must not interrupt the conversation.
+      }
+    })();
   }
 
   async function shareListing() {
@@ -148,10 +192,10 @@ export default function Detail() {
                 : <div className="muted">⭐ {product.sellerRating?.toFixed(1) ?? "Nuevo"} · {product.sellerReviewsCount ?? 0} reseñas</div>}
             </div>
             <Link className="chip" href={storeHref}>Ver tienda</Link>
-            {product.sellerId && <button className="chip" onClick={() => void toggleFollow()}>{following ? "Siguiendo" : "Seguir"}</button>}
+            {product.sellerId && <button className="chip" disabled={savingFollow} onClick={() => void toggleFollow()}>{savingFollow ? "Actualizando…" : following ? "Siguiendo" : "Seguir"}</button>}
           </article>
           <p className="muted">{product.views} vistas · {product.favorites} guardados</p>
-          <button className="chip" onClick={() => void toggleSaved()}>{favorite ? "♥ Guardado" : "♡ Guardar anuncio"}</button>
+          <button className="chip" disabled={savingFavorite} onClick={() => void toggleSaved()}>{savingFavorite ? "Actualizando…" : favorite ? "♥ Guardado" : "♡ Guardar anuncio"}</button>
           <button className="chip" onClick={() => void shareListing()}><Share2 size={16} /> Compartir</button>
           {shareMessage && <p className="muted" role="status">{shareMessage}</p>}
           {error && <p className="formError" role="alert">{error}</p>}

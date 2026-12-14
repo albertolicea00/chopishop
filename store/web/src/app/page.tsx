@@ -10,12 +10,8 @@ import { money } from "@chopi/shared/lib/formatters";
 import { useDataSaver } from "@chopi/shared/hooks/use-data-saver";
 import Topbar from "@chopi/shared/components/topbar";
 import BottomNav from "@chopi/shared/components/bottom-nav";
+import { CATEGORY_ICONS } from "@chopi/shared/lib/categories";
 import { normalizeProvinceFilter, PROVINCES } from "@chopi/shared/lib/cuba-locations";
-
-const categoryIcons: Record<string, string> = {
-  "Teléfonos y Tablets": "📱", Computación: "💻", Electrodomésticos: "🧊", "Vehículos y Piezas": "🚲",
-  "Ropa y Calzado": "👟", "Hogar y Muebles": "🛋️", "Alimentos y Aseo": "🛒", "Servicios y Otros": "🧰",
-};
 
 export default function Home() {
   const router = useRouter();
@@ -27,6 +23,7 @@ export default function Home() {
   const [delivery, setDelivery] = useState(false);
   const [followingOnly, setFollowingOnly] = useState(false);
   const [favorites, setFavorites] = useState<string[]>([]);
+  const [savingFavoriteIds, setSavingFavoriteIds] = useState<string[]>([]);
   const [following, setFollowing] = useState<string[]>([]);
   const low = useDataSaver();
   const [categoryOptions, setCategoryOptions] = useState<{ name: string; icon: string | null }[]>([]);
@@ -47,18 +44,23 @@ export default function Home() {
       setProducts(listings);
       setHasMore(listings.length === 24);
       setCategoryOptions(categoryResult.data ?? []);
+      const partialErrors: string[] = [];
+      if (categoryResult.error) partialErrors.push("No pudimos cargar las categorías.");
+      if (userResult.error) partialErrors.push("No pudimos cargar tus preferencias.");
       const user = userResult.data.user;
-      if (user) {
-        const [{ data: saved }, { data: followed }] = await Promise.all([
+      if (user && !userResult.error) {
+        const [savedResult, followedResult] = await Promise.all([
           supabase.from("favorites").select("listing_id").eq("user_id", user.id),
           supabase.from("follows").select("following_id").eq("follower_id", user.id),
         ]);
-        setFavorites((saved ?? []).map(row => row.listing_id));
-        setFollowing((followed ?? []).map(row => row.following_id));
+        if (savedResult.error || followedResult.error) partialErrors.push("No pudimos cargar tus favoritos o tiendas seguidas.");
+        setFavorites((savedResult.data ?? []).map(row => row.listing_id));
+        setFollowing((followedResult.data ?? []).map(row => row.following_id));
       } else {
         setFavorites([]);
         setFollowing([]);
       }
+      setError(partialErrors.join(" "));
     } catch {
       setError("No pudimos cargar los anuncios. Comprueba tu conexión e inténtalo otra vez.");
     } finally {
@@ -126,25 +128,32 @@ export default function Home() {
   }
 
   async function toggleFavorite(listingId: string) {
-    const supabase = createClient();
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) {
-      router.push(`/login?next=${encodeURIComponent("/")}`);
-      return;
-    }
+    if (savingFavoriteIds.includes(listingId)) return;
+    setSavingFavoriteIds(current => [...current, listingId]);
+    setError("");
     const already = favorites.includes(listingId);
-    const result = already
-      ? await supabase.from("favorites").delete().eq("user_id", user.id).eq("listing_id", listingId)
-      : await supabase.from("favorites").insert({ user_id: user.id, listing_id: listingId });
-    if (result.error) {
-      setError(result.error.message);
-      return;
+    try {
+      const supabase = createClient();
+      const { data: { user }, error: authError } = await supabase.auth.getUser();
+      if (authError) throw authError;
+      if (!user) {
+        router.push(`/login?next=${encodeURIComponent("/")}`);
+        return;
+      }
+      const result = already
+        ? await supabase.from("favorites").delete().eq("user_id", user.id).eq("listing_id", listingId)
+        : await supabase.from("favorites").insert({ user_id: user.id, listing_id: listingId });
+      if (result.error) throw result.error;
+      setFavorites(current => already ? current.filter(id => id !== listingId) : [...current, listingId]);
+    } catch {
+      setError("No se pudo actualizar tu lista de favoritos. Comprueba tu conexión e inténtalo otra vez.");
+    } finally {
+      setSavingFavoriteIds(current => current.filter(id => id !== listingId));
     }
-    setFavorites(current => already ? current.filter(id => id !== listingId) : [...current, listingId]);
   }
 
   const renderCards = (items: Product[], className = "") => <div className={`marketGrid ${className}`}>
-    {items.map(item => <ProductCard key={item.id} item={item} lowData={low} favorite={favorites.includes(item.id)} onFavorite={() => void toggleFavorite(item.id)} />)}
+    {items.map(item => <ProductCard key={item.id} item={item} lowData={low} favorite={favorites.includes(item.id)} savingFavorite={savingFavoriteIds.includes(item.id)} onFavorite={() => void toggleFavorite(item.id)} />)}
   </div>;
 
   return <>
@@ -165,7 +174,7 @@ export default function Home() {
       </section>
       <nav id="categorias" className="categoryRail" aria-label="Categorías">
         {categories.map(item => <button key={item} className={`categoryTile ${category === item ? "selected" : ""}`} onClick={() => setCategory(item)}>
-          <span>{categoryOptions.find(option => option.name === item)?.icon || categoryIcons[item] || "✨"}</span><b>{item}</b>
+          <span>{categoryOptions.find(option => option.name === item)?.icon || CATEGORY_ICONS[item] || "✨"}</span><b>{item}</b>
         </button>)}
       </nav>
       <section className="marketFilters" aria-label="Filtros de búsqueda">
@@ -183,7 +192,7 @@ export default function Home() {
         : filtered.length ? <>{renderCards(filtered, "recommendationPanel")}
           <div className="categoryShelves">
             {categoryShelves.map(shelf => <section className="categoryShelf" key={shelf.name}>
-              <div className="categoryShelfHeading"><div><span>{shelf.icon || categoryIcons[shelf.name] || "✨"}</span><h2>Explora {shelf.name}</h2></div>
+              <div className="categoryShelfHeading"><div><span>{shelf.icon || CATEGORY_ICONS[shelf.name] || "✨"}</span><h2>Explora {shelf.name}</h2></div>
                 <button onClick={() => setCategory(shelf.name)} aria-label={`Ver ${shelf.name}`}>→</button></div>
               {renderCards(shelf.products, "shelfProducts")}
             </section>)}
@@ -195,12 +204,12 @@ export default function Home() {
   </>;
 }
 
-function ProductCard({ item, lowData, favorite, onFavorite }: { item: Product; lowData: boolean; favorite: boolean; onFavorite: () => void }) {
+function ProductCard({ item, lowData, favorite, savingFavorite, onFavorite }: { item: Product; lowData: boolean; favorite: boolean; savingFavorite: boolean; onFavorite: () => void }) {
   return <article className="marketCard"><Link href={`/p/${item.id}`} className="marketCardLink">
     <div className="marketImage">{!lowData && item.photos?.[0] ? <img src={item.photos[0]} alt={item.title} loading="lazy" /> : !lowData ? <span className="marketEmoji">{item.icon}</span> : <span className="dataSaverLabel">Ahorro de datos</span>}
       <span className="imageCondition">{item.condition}</span></div>
     <div className="marketCardBody"><div className="marketPrice">{money(item.price, item.currency)}</div><h3>{item.title}</h3>
       <p className="marketSeller">{!lowData && item.sellerAvatar && <img className="sellerAvatar" src={item.sellerAvatar} alt="" loading="lazy" />}@{item.seller} {item.isVerified && <span aria-label="Vendedor verificado">✓</span>} {item.isSeeded && <span className="tag">Importado</span>}</p>
       <p className="marketLocation">{item.location}, {item.province}</p></div>
-  </Link><button className={`favoriteButton ${favorite ? "isFavorite" : ""}`} aria-label={favorite ? "Quitar de favoritos" : "Guardar en favoritos"} onClick={onFavorite}>{favorite ? "♥" : "♡"}</button></article>;
+  </Link><button className={`favoriteButton ${favorite ? "isFavorite" : ""}`} disabled={savingFavorite} aria-label={favorite ? "Quitar de favoritos" : "Guardar en favoritos"} onClick={onFavorite}>{favorite ? "♥" : "♡"}</button></article>;
 }

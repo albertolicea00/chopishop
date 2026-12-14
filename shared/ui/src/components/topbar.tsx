@@ -5,9 +5,9 @@ import { useEffect, useRef, useState } from "react";
 import { Heart, Search, Store, UserRound } from "lucide-react";
 import { createClient } from "@chopi/shared/lib/supabase/client";
 import { normalizeProvinceFilter, PROVINCES } from "@chopi/shared/lib/cuba-locations";
+import { POPULAR_CATEGORY_NAMES } from "@chopi/shared/lib/categories";
 import { getAppUrl, type ChopiApp } from "@chopi/shared/lib/app-urls";
 
-const quickCategories = ["Teléfonos y Tablets", "Computación", "Ropa y Calzado", "Hogar y Muebles", "Electrodomésticos", "Vehículos y Piezas"];
 const currentApp = (process.env.NEXT_PUBLIC_CHOPI_APP ?? "store") as ChopiApp;
 const storeUrl = getAppUrl("store");
 const homeUrl = currentApp === "store" ? "/" : storeUrl;
@@ -16,9 +16,11 @@ export default function Topbar() {
   const searchInput = useRef<HTMLInputElement>(null);
   const [saving, setSaving] = useState(false);
   const [signedIn, setSignedIn] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
   const [province, setProvince] = useState("Toda Cuba");
 
   useEffect(() => {
+    let active = true;
     const supabase = createClient();
     try {
       setSaving(localStorage.getItem("chopi_data_saver") === "true");
@@ -30,7 +32,13 @@ export default function Topbar() {
     } catch {
       setProvince("Toda Cuba");
     }
-    supabase.auth.getUser().then(({ data }) => setSignedIn(Boolean(data.user)));
+    void supabase.auth.getUser()
+      .then(({ data, error }) => {
+        if (active && !error) setSignedIn(Boolean(data.user));
+      })
+      .catch(() => {
+        if (active) setSignedIn(false);
+      });
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => setSignedIn(Boolean(session?.user)));
     const onProvince = (event: Event) => setProvince(normalizeProvinceFilter((event as CustomEvent<unknown>).detail));
     const focusSearch = () => searchInput.current?.focus();
@@ -43,6 +51,7 @@ export default function Topbar() {
     window.addEventListener("storage", onStorage);
     if (new URLSearchParams(window.location.search).has("buscar")) requestAnimationFrame(focusSearch);
     return () => {
+      active = false;
       subscription.unsubscribe();
       window.removeEventListener("chopi-province", onProvince);
       window.removeEventListener("chopi-focus-search", focusSearch);
@@ -58,9 +67,18 @@ export default function Topbar() {
   }
 
   async function signOut() {
-    await createClient().auth.signOut();
-    setSignedIn(false);
-    window.location.assign("/");
+    if (signingOut) return;
+    setSigningOut(true);
+    try {
+      const { error } = await createClient().auth.signOut();
+      if (error) throw error;
+      setSignedIn(false);
+      window.location.assign(homeUrl);
+    } catch {
+      window.alert("No pudimos cerrar sesión. Comprueba tu conexión e inténtalo otra vez.");
+    } finally {
+      setSigningOut(false);
+    }
   }
 
   return (
@@ -86,13 +104,13 @@ export default function Topbar() {
         }}>{saving ? "Ahorro" : "Datos"}</button>
         <Link className="headerIconLink" href={`${storeUrl}/favoritos`} aria-label="Favoritos"><Heart size={21} /><span>Favoritos</span></Link>
         {signedIn
-          ? <button type="button" className="authLink headerIconLink" onClick={() => void signOut()}><UserRound size={21} /><span>Salir</span></button>
+          ? <button type="button" className="authLink headerIconLink" disabled={signingOut} onClick={() => void signOut()}><UserRound size={21} /><span>{signingOut ? "Saliendo…" : "Salir"}</span></button>
           : <Link className="authLink headerIconLink" href="/login"><UserRound size={21} /><span>Entrar</span></Link>}
       </div>
       <nav className="topCategories" aria-label="Categorías populares">
         <div className="topCategoriesInner">
           <Link href={`${storeUrl}/#market`} className="allCategoriesLink"><Store size={15} /> Categorías</Link>
-          {quickCategories.map(item => <Link key={item} href={`${storeUrl}/?categoria=${encodeURIComponent(item)}#market`}>{item}</Link>)}
+          {POPULAR_CATEGORY_NAMES.map(item => <Link key={item} href={`${storeUrl}/?categoria=${encodeURIComponent(item)}#market`}>{item}</Link>)}
           <Link href={`${getAppUrl("admin")}/dashboard/listings/new`} className="sellLink">Vender en Chopi <span aria-hidden="true">＋</span></Link>
         </div>
       </nav>
