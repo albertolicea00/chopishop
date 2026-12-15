@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@chopi/shared/lib/supabase/server";
 
 function safeDestination(value: string | null) {
-  return value && value.startsWith("/") && !value.startsWith("//") && !value.includes("\\") ? value : "/admin";
+  return value && value.startsWith("/") && !value.startsWith("//") && !value.includes("\\") ? value : "/";
 }
 
 export async function GET(request: NextRequest) {

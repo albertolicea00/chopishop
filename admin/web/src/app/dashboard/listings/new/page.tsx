@@ -7,6 +7,7 @@ import Topbar from "@chopi/shared/components/topbar";
 import { createClient } from "@chopi/shared/lib/supabase/client";
 import { compressImage, type ImageVariants } from "@chopi/shared/hooks/use-image-compressor";
 import { CUBA_LOCATIONS, PROVINCES } from "@chopi/shared/lib/cuba-locations";
+import { getListingLimitErrorMessage } from "@chopi/shared/lib/listing-limit-errors";
 
 type Category = { id: number; name: string };
 
@@ -174,7 +175,7 @@ export default function NewListing() {
           cleanupFailed = true;
         }
       }
-      const message = cause instanceof Error ? cause.message : "No se pudo publicar el anuncio.";
+      const message = getListingLimitErrorMessage(cause, "No se pudo publicar el anuncio.");
       setError(cleanupFailed ? `${message} Algunas fotos temporales no pudieron limpiarse.` : message);
       setProcessing(false);
     }

@@ -4,7 +4,7 @@ Chopi has three Next.js projects in the same npm monorepo. They share UI and dom
 
 - `store/web` is the buyer marketplace, account app, and public storefront.
 - `admin/web` is the seller workspace.
-- `control/web` is Chopi's shop operations and moderation app; it is not a global platform super-admin.
+- `control/web` serves shop operations/moderation to `admin` and restricted global marketplace settings to `platform_admin`.
 
 ## Production routes
 
@@ -21,6 +21,7 @@ Chopi has three Next.js projects in the same npm monorepo. They share UI and dom
 - `admin/web /dashboard/settings`: public store profile, avatar/cover uploads, and contact settings.
 - `control/web /admin`: report moderation, seller verification, and category management. Report actions are available on listings and profiles. Middleware is a convenience gate; RLS remains authoritative.
 - `control/web /admin/importar`: idempotent JSON import of temporary listings and display-only seller profiles; each item requires a stable source reference.
+- `control/web /platform/config`: audited seller listing limits for `platform_admin`. Database triggers enforce limits on creates and reactivation; middleware is only a navigation gate.
 
 ## UI and accessibility
 

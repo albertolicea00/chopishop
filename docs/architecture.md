@@ -8,7 +8,7 @@ Chopi is a mobile-first marketplace for Cuba. The repository is an npm monorepo 
 chopishop/
 ├── admin/web/                   # Seller workspace: inventory, listings, metrics, and shop settings
 ├── assets/branding/             # Source SVG brand assets
-├── control/web/                 # Chopi shop operations, reports, categories, and import tools
+├── control/web/                 # Shop operations/moderation and restricted developer platform settings
 ├── docs/                        # Architecture, schema, frontend, and deployment guides
 ├── shared/
 │   ├── constants/               # Canonical Cuba locations and currencies
@@ -26,7 +26,7 @@ chopishop/
 
 - `store/web` is the public marketplace and buyer account app. Its PWA assets are in `store/web/public/`.
 - `admin/web` is for sellers to manage their own listings and store details. Seller writes remain constrained by Supabase RLS.
-- `control/web` is for Chopi shop operations, moderation, category management, and temporary listing import/cleanup. It is not a global platform super-admin.
+- `control/web` provides operations/moderation to the `admin` role and global marketplace settings to the separate `platform_admin` role. The latter is not a database or hosting super-admin.
 - `shared/ui` owns components, hooks, Supabase client helpers, and styling used by all three apps. `shared/` remains the canonical home for cross-project domain data and schemas.
 - `store/mobile` packages the storefront experience for native Android and iOS shells while keeping the web app as the UI source.
 - `supabase/migrations/` owns forward-only database changes. Do not edit an applied migration.

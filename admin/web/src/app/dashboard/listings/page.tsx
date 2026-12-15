@@ -5,6 +5,7 @@ import Link from "next/link";
 import Topbar from "@chopi/shared/components/topbar";
 import BottomNav from "@chopi/shared/components/bottom-nav";
 import { createClient } from "@chopi/shared/lib/supabase/client";
+import { getListingLimitErrorMessage } from "@chopi/shared/lib/listing-limit-errors";
 import { getSellerInventoryPage, INVENTORY_PAGE_SIZE } from "@chopi/shared/lib/listings";
 import type { Product } from "@chopi/shared/lib/product";
 import { money } from "@chopi/shared/lib/formatters";
@@ -82,8 +83,8 @@ export default function Inventory() {
       const { error: updateError } = await createClient().from("listings").update(values).eq("id", id);
       if (updateError) throw updateError;
       setProducts(current => current.map(item => item.id === id ? { ...item, ...values } as Product : item));
-    } catch {
-      setError("No se pudo actualizar el anuncio. Inténtalo otra vez.");
+    } catch (cause) {
+      setError(getListingLimitErrorMessage(cause, "No se pudo actualizar el anuncio. Inténtalo otra vez."));
     } finally {
       setBusyListingId("");
     }

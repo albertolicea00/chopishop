@@ -11,7 +11,9 @@ export default function BottomNav() {
   const storeUrl = getAppUrl("store");
   const adminUrl = getAppUrl("admin");
   const controlUrl = getAppUrl("control");
-  const links = app === "admin"
+  const links = app === "control" && path.startsWith("/platform")
+    ? [["⌂", "Configuración", `${controlUrl}/platform/config`], ["▣", "Mercado", storeUrl]]
+    : app === "admin"
     ? [["⌂", "Panel", `${adminUrl}/dashboard`], ["▦", "Anuncios", `${adminUrl}/dashboard/listings`], ["＋", "Publicar", `${adminUrl}/dashboard/listings/new`], ["⚙", "Tienda", `${adminUrl}/dashboard/settings`]]
     : app === "control"
       ? [["⌂", "Control", `${controlUrl}/admin`], ["⇧", "Importar", `${controlUrl}/admin/importar`], ["▣", "Mercado", storeUrl]]

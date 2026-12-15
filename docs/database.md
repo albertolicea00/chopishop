@@ -26,7 +26,7 @@ Auth triggers create profiles. Other triggers maintain follower and review aggre
 
 ## Migrations
 
-Create a new timestamped SQL file under `supabase/migrations/` for every schema change. Do not rewrite migrations after they have been applied. Production was verified on 2026-12-15 through migration `202612140007`. The initial schema is `202612090001_schema.sql`; category seed values are also included there so production receives them through `supabase db push`. `supabase/seed.sql` supports local development.
+Create a new timestamped SQL file under `supabase/migrations/` for every schema change. Do not rewrite migrations after they have been applied. Production was verified on 2026-12-15 through migration `202612150002`. The initial schema is `202612090001_schema.sql`; category seed values are also included there so production receives them through `supabase db push`. `supabase/seed.sql` supports local development.
 
 Profile reputation aggregates and listing engagement counters are database-managed. Owners cannot write those fields directly; favorite triggers and the authorized listing RPCs maintain them. A seeded listing has `is_seeded = true`, a unique stable `source_ref`, a null Auth-backed `seller_id`, and an `imported_seller_id` pointing to a display-only seller profile. It is kept separate from real accounts and can be selected for later cleanup by its flag.
 `supabase/config.toml` is the tracked portable CLI configuration. The installed current CLI also generates a machine-local `config.jsonc`; it is ignored to avoid committing generated provider-secret templates.

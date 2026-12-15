@@ -20,17 +20,19 @@ export async function middleware(request: NextRequest) {
   const { data: { user } } = await supabase.auth.getUser();
   const isSellerRoute = request.nextUrl.pathname.startsWith("/dashboard");
   const isAdminRoute = request.nextUrl.pathname.startsWith("/admin");
-  if ((isSellerRoute || isAdminRoute) && !user) {
+  const isPlatformRoute = request.nextUrl.pathname.startsWith("/platform");
+  if ((isSellerRoute || isAdminRoute || isPlatformRoute) && !user) {
     const destination = new URL("/login", request.url);
     destination.searchParams.set("next", request.nextUrl.pathname);
     return NextResponse.redirect(destination);
   }
-  if (isAdminRoute && user) {
+  if ((isAdminRoute || isPlatformRoute) && user) {
     const { data: profile } = await supabase.from("profiles").select("role").eq("id", user.id).maybeSingle();
-    if (profile?.role !== "admin") return NextResponse.redirect(new URL("/access-denied", request.url));
+    const hasAccess = isPlatformRoute ? profile?.role === "platform_admin" : profile?.role === "admin";
+    if (!hasAccess) return NextResponse.redirect(new URL("/access-denied", request.url));
   }
   return response;
 }
 
-export const config = { matcher: ["/dashboard/:path*", "/admin/:path*"] };
+export const config = { matcher: ["/dashboard/:path*", "/admin/:path*", "/platform/:path*"] };
 

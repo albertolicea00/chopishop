@@ -14,7 +14,7 @@ These instructions apply to the entire monorepo.
 - `store/web/`: Next.js App Router marketplace, accounts, and public seller storefronts.
 - `store/mobile/`: Capacitor native wrappers that reuse the storefront web experience.
 - `admin/web/`: separate Next.js seller workspace for listings and shop management.
-- `control/web/`: separate Next.js Chopi shop operations and moderation app; it is not a global platform super-admin.
+- `control/web/`: separate Next.js Chopi shop operations/moderation app with a restricted developer platform-settings area. `admin` and `platform_admin` are separate roles; this is not a database or hosting super-admin.
 - `shared/ui/`: reusable React UI, hooks, Supabase helpers, and styles.
 - `shared/`: canonical shared TypeScript constants, types, and validation schemas. Do not duplicate shared domain data in an app.
 - `supabase/`: versioned SQL migrations, seed data, and Supabase CLI configuration. Never edit an already-applied migration; add a forward migration instead.

@@ -15,7 +15,7 @@
 
 Chopi is a deployed marketplace MVP backed by Supabase Auth, PostgreSQL, Row Level Security, and Storage. The web apps support discovery, seller storefronts, listing management, favorites, follows, reviews, and moderation. Browser-local mock data remains only as an isolated fixture for UI experiments; production routes use Supabase. The buyer, seller, and control apps are live at the three free Vercel project URLs documented below.
 
-The production database is up to date through migration `202612140007`, and all three web apps build and deploy successfully. Public registration still needs a transactional SMTP provider configured in Supabase Auth; Google sign-in also needs provider credentials. Add operational monitoring and review abuse controls before scaling public traffic. Payments are arranged directly between buyers and sellers; Chopi does not process them.
+The production database is up to date through migration `202612150002`, and all three web apps build successfully. The control-app code includes a restricted developer settings area for audited listing limits. Public registration still needs a transactional SMTP provider configured in Supabase Auth; Google sign-in also needs provider credentials. Add operational monitoring and review abuse controls before scaling public traffic. Payments are arranged directly between buyers and sellers; Chopi does not process them.
 
 ---
 
