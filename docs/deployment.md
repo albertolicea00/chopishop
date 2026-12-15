@@ -33,7 +33,7 @@ Do not add a Supabase service-role key to browser variables.
 
 ## Supabase Auth and OAuth
 
-The hosted project is `chopishop` (`kdgwdqkkssltekrrtwhp`) in `us-east-1`. Apply versioned migrations only after reviewing the dry run. As verified on 2026-12-15, production is up to date through migration `202612150002`; never target `Link X Link`.
+The hosted project is `chopishop` (`kdgwdqkkssltekrrtwhp`) in `us-east-1`. Apply versioned migrations only after reviewing the dry run. As verified on 2026-12-15, production is up to date through migration `202612150003`; never target `Link X Link`.
 
 Check the target and pending migrations with read-only commands first:
 
