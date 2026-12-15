@@ -7,6 +7,7 @@ import { ArrowRight, LockKeyhole, X } from "lucide-react";
 import Topbar from "@chopi/shared/components/topbar";
 import AuthBenefits from "@chopi/shared/components/auth-benefits";
 import { createClient } from "@chopi/shared/lib/supabase/client";
+import { getAuthErrorMessage } from "@chopi/shared/lib/auth-errors";
 
 export default function ResetPassword() {
   const router = useRouter();
@@ -27,7 +28,7 @@ export default function ResetPassword() {
     try {
       const { error } = await createClient().auth.updateUser({ password });
       if (error) {
-        setMessage(error.message);
+        setMessage(getAuthErrorMessage(error, "No pudimos cambiar la contraseña. Elige otra e inténtalo de nuevo."));
         return;
       }
       router.replace("/");

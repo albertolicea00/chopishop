@@ -9,6 +9,7 @@ import GoogleSignInButton from "@chopi/shared/components/google-sign-in-button";
 import AuthBenefits from "@chopi/shared/components/auth-benefits";
 import { createClient } from "@chopi/shared/lib/supabase/client";
 import { getAppUrl } from "@chopi/shared/lib/app-urls";
+import { getAuthErrorMessage } from "@chopi/shared/lib/auth-errors";
 
 type LoginFormProps = {
   callbackError: boolean;
@@ -45,7 +46,7 @@ export default function LoginForm({ callbackError, nextPath }: LoginFormProps) {
         password: String(data.get("password")),
       });
       if (error) {
-        setMessage(error.message);
+        setMessage(getAuthErrorMessage(error, "No pudimos iniciar sesión. Comprueba tus datos e inténtalo otra vez."));
         return;
       }
       router.replace(destination);

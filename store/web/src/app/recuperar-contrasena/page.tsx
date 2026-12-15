@@ -6,6 +6,7 @@ import { ArrowRight, LockKeyhole, X } from "lucide-react";
 import Topbar from "@chopi/shared/components/topbar";
 import AuthBenefits from "@chopi/shared/components/auth-benefits";
 import { createClient } from "@chopi/shared/lib/supabase/client";
+import { getAuthErrorMessage } from "@chopi/shared/lib/auth-errors";
 
 export default function RecoverPassword() {
   const [message, setMessage] = useState("");
@@ -21,7 +22,9 @@ export default function RecoverPassword() {
       const { error } = await createClient().auth.resetPasswordForEmail(email, {
         redirectTo: `${window.location.origin}/auth/callback?next=/restablecer-contrasena`,
       });
-      setMessage(error ? error.message : "Si existe una cuenta con ese correo, recibirás un enlace para cambiar la contraseña.");
+      setMessage(error
+        ? getAuthErrorMessage(error, "No pudimos enviar el enlace. Comprueba tu conexión e inténtalo otra vez.")
+        : "Si existe una cuenta con ese correo, recibirás un enlace para cambiar la contraseña.");
     } catch {
       setMessage("No pudimos enviar el enlace. Comprueba tu conexión e inténtalo otra vez.");
     } finally {

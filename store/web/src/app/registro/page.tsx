@@ -8,6 +8,7 @@ import GoogleSignInButton from "@chopi/shared/components/google-sign-in-button";
 import AuthBenefits from "@chopi/shared/components/auth-benefits";
 import { createClient } from "@chopi/shared/lib/supabase/client";
 import { getAppUrl } from "@chopi/shared/lib/app-urls";
+import { getAuthErrorMessage } from "@chopi/shared/lib/auth-errors";
 
 export default function Register() {
   const [message, setMessage] = useState("");
@@ -34,7 +35,7 @@ export default function Register() {
         },
       });
       if (error) {
-        setMessage(error.message);
+        setMessage(getAuthErrorMessage(error, "No pudimos crear tu cuenta. Comprueba tus datos e inténtalo otra vez."));
         return;
       }
       if (!authData.session) {
@@ -60,7 +61,9 @@ export default function Register() {
         email: pendingEmail,
         options: { emailRedirectTo: `${getAppUrl("admin")}/auth/callback?next=/dashboard/settings` },
       });
-      setMessage(error ? error.message : "Si la cuenta necesita confirmación, enviaremos un nuevo enlace.");
+      setMessage(error
+        ? getAuthErrorMessage(error, "No pudimos reenviar el correo. Inténtalo de nuevo más tarde.")
+        : "Si la cuenta necesita confirmación, enviaremos un nuevo enlace.");
     } catch {
       setMessage("No pudimos reenviar el correo. Comprueba tu conexión e inténtalo otra vez.");
     } finally {
