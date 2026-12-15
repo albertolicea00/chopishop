@@ -11,5 +11,6 @@
 - [Frontend](frontend.md): routes, UI conventions, low-data behavior, and local development.
 - [Mock data](mock-data.md): browser-only demo persistence and its production replacement boundary.
 - [Deployment](deployment.md): Vercel and Supabase project setup and release procedure.
+- [Resend Auth email](resend-auth.md): Supabase SMTP setup, verified-domain prerequisite, and safe production configuration command.
 
 Repository-wide coding rules live in the root [AGENTS.md](../AGENTS.md).

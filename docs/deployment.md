@@ -56,6 +56,8 @@ Without a domain of your own, Google OAuth can be tested in Testing mode with ex
 
 As last checked on 2026-12-14, the hosted project had no custom SMTP provider. Supabase's built-in sender is limited to team-authorized email addresses and 2 messages per hour, and is best-effort. Before opening registration to the public, configure a transactional SMTP provider, verify the sender domain, and set its credentials and sender address in Supabase Auth. Keep provider-issued credentials out of source control and `NEXT_PUBLIC_` variables. See the [Supabase SMTP guide](https://supabase.com/docs/guides/auth/auth-smtp). SMTP provider credentials are external setup; do not substitute secrets in source or Vercel browser variables.
 
+Chopi's Resend SMTP configuration and Spanish confirmation/recovery templates are documented in [Resend Auth email setup](resend-auth.md). The setup script validates that Resend marks the exact sending domain as verified before it changes production Auth configuration.
+
 ## Local development and validation
 
 Install dependencies from the repository root, then run a project:
