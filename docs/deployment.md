@@ -14,6 +14,8 @@ Configure each project with its listed Root Directory, allow source files outsid
 
 Vercel's Git integration deploys pushes to the connected `main` branch; a local commit alone does not deploy. Vercel's monorepo detection skips apps unaffected by a change when npm workspace dependencies are declared. A change to `shared/ui` is a dependency of all three apps and should rebuild all three. No GitHub Actions workflow is needed. See [Vercel monorepo deployment behavior](https://vercel.com/docs/monorepos).
 
+The three production projects were built from the repository root with `vercel deploy --project <project-name> --prod --yes`; this includes the root lockfile and shared workspace files. On 2026-12-15 all three builds completed successfully and their project URLs returned HTTP 200. A CLI deployment does not push the local Git commit or change the Git integration branch.
+
 The free `vercel.app` hostname does not give Chopi DNS control to create nested hosts such as `admin.chopishop.vercel.app`. The project-specific free URLs above work without buying a domain. If Chopi later owns a domain, each Vercel project can be assigned a subdomain. Vercel can also route paths to multiple projects through a separate proxy project and rewrites, but that is not set up now. See [Vercel monorepos](https://vercel.com/docs/monorepos), [monorepo FAQ](https://vercel.com/docs/monorepos/monorepo-faq), and [custom domains](https://vercel.com/docs/domains/working-with-domains/add-a-domain).
 
 All three projects have the same browser-safe Supabase variables set for Production, Preview, and Development:
@@ -31,9 +33,9 @@ Do not add a Supabase service-role key to browser variables.
 
 ## Supabase Auth and OAuth
 
-The hosted project is `chopishop` (`kdgwdqkkssltekrrtwhp`) in `us-east-1`. Apply versioned migrations only after reviewing the dry run. The production database is at migration `202612090008`; never target `Link X Link`.
+The hosted project is `chopishop` (`kdgwdqkkssltekrrtwhp`) in `us-east-1`. Apply versioned migrations only after reviewing the dry run. As verified on 2026-12-15, production is up to date through migration `202612140007`; never target `Link X Link`.
 
-As checked on 2026-12-14, migrations `202612090009_protect_marketplace_metrics.sql`, `202612090010_seeded_listing_sellers.sql`, `202612140001_scope_imported_seller_media.sql`, `202612140002_validate_report_targets.sql`, `202612140003_index_pending_reports.sql`, `202612140004_index_public_storefronts.sql`, `202612140005_index_seller_inventory.sql`, `202612140006_allow_trusted_role_management.sql`, and `202612140007_seller_dashboard_summary.sql` are pending in production. The storefront, seller dashboard, and control UI include features that depend on some of these changes, so review the pending SQL before applying it. Check the target and pending migrations with read-only commands first:
+Check the target and pending migrations with read-only commands first:
 
 ```bash
 supabase migration list --remote
@@ -52,7 +54,7 @@ Each project uses a separate browser origin and Supabase session cookie, so user
 
 Without a domain of your own, Google OAuth can be tested in Testing mode with explicitly listed test users. Publishing the consent screen to everyone requires verifying an owned domain; a shared `vercel.app` hostname is not a domain Chopi can verify. See [Google's OAuth domain policy](https://developers.google.com/identity/verification/authentication-policy-compliance).
 
-The hosted project currently has no custom SMTP provider. Supabase's built-in sender is limited to team-authorized email addresses and 2 messages per hour, and is best-effort. Before opening registration to the public, configure a transactional SMTP provider, verify the sender domain, and set its credentials and sender address in Supabase Auth. Keep provider-issued credentials out of source control and `NEXT_PUBLIC_` variables. See the [Supabase SMTP guide](https://supabase.com/docs/guides/auth/auth-smtp).
+As last checked on 2026-12-14, the hosted project had no custom SMTP provider. Supabase's built-in sender is limited to team-authorized email addresses and 2 messages per hour, and is best-effort. Before opening registration to the public, configure a transactional SMTP provider, verify the sender domain, and set its credentials and sender address in Supabase Auth. Keep provider-issued credentials out of source control and `NEXT_PUBLIC_` variables. See the [Supabase SMTP guide](https://supabase.com/docs/guides/auth/auth-smtp). SMTP provider credentials are external setup; do not substitute secrets in source or Vercel browser variables.
 
 ## Local development and validation
 
